@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EU Inflation Analyser</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist+Mono:wght@300;400;500&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #111210;
+      --surface:    #1a1c18;
+      --surface2:   #222420;
+      --border:     #2a2d27;
+      --border2:    #333630;
+      --text:       #e8e6e0;
+      --text2:      #9a9890;
+      --text3:      #5a5c55;
+      --accent:     #8aab6e;
+      --accent-dim: #4a6040;
+      --accent-bg:  rgba(138,171,110,0.08);
+      --up:         #c97b6a;
+      --up-bg:      rgba(201,123,106,0.1);
+      --down:       #8aab6e;
+      --down-bg:    rgba(138,171,110,0.1);
+      --neutral:    #a89a78;
+      --sans:       "Geist", system-ui, sans-serif;
+      --mono:       "Geist Mono", monospace;
+      --serif:      "Instrument Serif", Georgia, serif;
+      --radius:     12px;
+      --radius-sm:  8px;
+    }
+
+    [data-theme="light"] {
+      --bg:         #f0f0ec;
+      --surface:    #e8e8e2;
+      --surface2:   #dfdfd8;
+      --border:     #d0d0c8;
+      --border2:    #c4c4bc;
+      --text:       #1a1c18;
+      --text2:      #5a5c55;
+      --text3:      #9a9890;
+      --accent:     #4a7a30;
+      --accent-dim: #6a9a50;
+      --accent-bg:  rgba(74,122,48,0.08);
+      --up:         #b05a48;
+      --up-bg:      rgba(176,90,72,0.1);
+      --down:       #4a7a30;
+      --down-bg:    rgba(74,122,48,0.1);
+      --neutral:    #7a6a48;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    /* ── TOPBAR ── */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      backdrop-filter: blur(12px);
+      transition: background 0.3s, border-color 0.3s;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .logo-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .logo-text {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      letter-spacing: 0.02em;
+    }
+
+    .topbar-nav {
+      display: flex;
+      gap: 4px;
+    }
+
+    .nav-item {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text2);
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: background 0.15s, color 0.15s;
+      border: none;
+      background: none;
+    }
+
+    .nav-item:hover, .nav-item.active {
+      background: var(--surface2);
+      color: var(--text);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .live-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: breathe 2.5s ease-in-out infinite;
+    }
+
+    @keyframes breathe {
+      0%,100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* ── THEME TOGGLE ── */
+    .theme-toggle {
+      width: 44px;
+      height: 24px;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      border-radius: 100px;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.3s, border-color 0.3s;
+      flex-shrink: 0;
+    }
+
+    .theme-toggle::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      background: var(--text2);
+      border-radius: 50%;
+      transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1), background 0.3s;
+    }
+
+    [data-theme="light"] .theme-toggle::after {
+      transform: translateX(20px);
+      background: var(--accent);
+    }
+
+    .theme-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text3);
+      letter-spacing: 0.06em;
+    }
+
+    /* ── MAIN LAYOUT ── */
+    .main {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 40px 32px 80px;
+    }
+
+    /* ── PAGE HEADER ── */
+    .page-header {
+      margin-bottom: 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 20px;
+      animation: fadeUp 0.5s ease both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .page-title {
+      font-family: var(--serif);
+      font-size: clamp(32px, 4vw, 52px);
+      font-weight: 400;
+      line-height: 1.05;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+
+    .page-title em {
+      font-style: italic;
+      color: var(--accent);
+    }
+
+    .page-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text3);
+      margin-top: 8px;
+      letter-spacing: 0.05em;
+      line-height: 1.8;
+    }
+
+    .header-meta {
+      text-align: right;
+    }
+
+    .updated-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text3);
+      line-height: 1.9;
+    }
+
+    /* ── KPI ROW ── */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+      animation: fadeUp 0.5s 0.1s ease both;
+    }
+
+    @media (max-width: 1000px) { .kpi-row { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 600px)  { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 18px 16px;
+      cursor: default;
+      transition: border-color 0.2s, transform 0.2s, background 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, var(--surface2) 0%, transparent 60%);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .kpi-card:hover {
+      border-color: var(--border2);
+      transform: translateY(-1px);
+    }
+
+    .kpi-card:hover::before { opacity: 1; }
+
+    .kpi-label {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text3);
+      margin-bottom: 10px;
+    }
+
+    .kpi-value {
+      font-family: var(--serif);
+      font-size: 36px;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .kpi-value.up      { color: var(--up); }
+    .kpi-value.down    { color: var(--down); }
+    .kpi-value.neutral { color: var(--neutral); }
+    .kpi-value.accent  { color: var(--accent); }
+
+    .kpi-sub {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text3);
+      letter-spacing: 0.04em;
+    }
+
+    /* ── SECTION GRID ── */
+    .grid-2-1 {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+      animation: fadeUp 0.5s 0.2s ease both;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+      animation: fadeUp 0.5s 0.3s ease both;
+    }
+
+    .grid-1 {
+      animation: fadeUp 0.5s 0.35s ease both;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .grid-2-1, .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      transition: background 0.3s, border-color 0.3s;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .card-tag {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text3);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+
+    /* ── CONTROLS ── */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+
+    .btn {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text3);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn.active {
+      background: var(--accent-bg);
+      border-color: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .btn:hover:not(.active) {
+      border-color: var(--border2);
+      color: var(--text2);
+    }
+
+    /* ── SELECT ── */
+    .select {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text2);
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      outline: none;
+      transition: background 0.3s, border-color 0.3s, color 0.3s;
+    }
+
+    .select:focus { border-color: var(--accent-dim); }
+
+    /* ── CHART CONTAINERS ── */
+    .chart-wrap        { position: relative; height: 300px; }
+    .chart-wrap-short  { position: relative; height: 240px; }
+    .chart-wrap-tall   { position: relative; height: 340px; }
+
+    /* ── STAT BLOCK (inside forecast card) ── */
+    .forecast-meta {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .fmeta-item {}
+    .fmeta-label {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text3);
+      margin-bottom: 2px;
+    }
+    .fmeta-value {
+      font-family: var(--serif);
+      font-size: 22px;
+      line-height: 1;
+      color: var(--text);
+    }
+
+    /* ── HEATMAP ── */
+    .heatmap-wrap {
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .heatmap-grid { display: flex; flex-direction: column; gap: 4px; min-width: 480px; }
+
+    .heatmap-row {
+      display: grid;
+      grid-template-columns: 100px 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .heatmap-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text2);
+      text-align: right;
+      padding-right: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .heatmap-cells { display: flex; gap: 2px; }
+
+    .heatmap-cell {
+      flex: 1;
+      height: 24px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.15s;
+      position: relative;
+    }
+
+    .heatmap-cell:hover { opacity: 0.8; transform: scaleY(1.2); }
+
+    .heatmap-cell:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .heatmap-legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text3);
+    }
+
+    .legend-bar {
+      flex: 1;
+      height: 6px;
+      border-radius: 3px;
+      max-width: 200px;
+    }
+
+    /* ── TABLE ── */
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text3);
+      padding: 0 20px 12px 0;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--surface2); }
+
+    tbody td {
+      padding: 13px 20px 13px 0;
+      vertical-align: middle;
+    }
+
+    .td-name  { font-weight: 500; }
+
+    .td-rate  {
+      font-family: var(--serif);
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .td-mono  { font-family: var(--mono); font-size: 12px; color: var(--text2); }
+
+    .rate-high { color: var(--up); }
+    .rate-mid  { color: var(--neutral); }
+    .rate-low  { color: var(--down); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 100px;
+      letter-spacing: 0.04em;
+    }
+
+    .badge-up      { background: var(--up-bg);   color: var(--up);   }
+    .badge-down    { background: var(--down-bg);  color: var(--down); }
+    .badge-stable  { background: var(--surface2); color: var(--text2);}
+
+    /* ── DIVIDER ── */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0 16px;
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 32px;
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .footer-text {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text3);
+      letter-spacing: 0.04em;
+    }
+
+    .footer-text a { color: var(--accent); text-decoration: none; }
+
+    /* ── LOADING ── */
+    .loader {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 200px;
+      gap: 10px;
+      color: var(--text3);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .spin {
+      width: 14px; height: 14px;
+      border: 1.5px solid var(--border2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── NOTE ── */
+    .note {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text3);
+      line-height: 1.8;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      letter-spacing: 0.02em;
+    }
+  </style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<nav class="topbar">
+  <div class="topbar-left">
+    <a class="logo" href="#">
+      <div class="logo-mark">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="28" height="28">
+          <rect width="28" height="28" rx="6" fill="#003399"/>
+          <!-- 12 gold stars in a circle, radius 8.5 from centre (14,14) -->
+          <g fill="#FFCC00">
+            <!-- Each star: 5-pointed, small, placed around the circle -->
+            <!-- We use a group with transform for each clock position -->
+            <g transform="translate(14,14)">
+              <!-- 12 o'clock -->
+              <polygon points="0,-8.5 0.6,-6.8 2.4,-6.8 1,-5.8 1.5,-4.1 0,-5.1 -1.5,-4.1 -1,-5.8 -2.4,-6.8 -0.6,-6.8" transform="scale(0.72)"/>
+              <!-- 1 o'clock -->
+              <polygon points="0,-8.5 0.6,-6.8 2.4,-6.8 1,-5.8 1.5,-4.1 0,-5.1 -1.5,-4.1 -1,-5.8 -2.4,-6.8 -0.6,-6.8" transform="rotate(30) scale(0.72)"/>
+              <!-- 2 o'clock -->
+              <polygon points="0,-8.5 0.6,-6.8 2.4,-6.8 1,-5.8 1.5,-4.1 0,-5.1 -1.5,-4.1 -1,-5.8 -2.4,-6.8 -0.6,-6.8" transform="rotate(60) scale(0.72)"/>
+              <!-- 3 o'clock -->
+              <polygon points="0,-8.5 0.6,-6.8 2.4,-6.8 1,-5.8 1.5,-4.1 0,-5.1 -1.5,-4.1 -1,-5.8 -2.4,-6.8 -0.6,-6.8" transform="rotate(90) scale(0.72)"/>
+              <!-- 4 o'clock -->
+              <polygon points="0,-8.5 0.6,-6.8 2.4,-6.8 1,-5.8 1.5,-4.1 0,-5.1 -1.5,-4.1 -1,-5.8 -2.4,-6.8 -0.6,-6.8" transform="rotate(120) scale(0.72)"/>
+              <!-- 5 o'clock -->
+              <polygon points="0,-8.5 0.6,-6.8 2.4,-6.8 1,-5.8 1.5,-4.1 0,-5.1 -1.5,-4.1 -1,-5.8 -2.4,-6.8 -0.6,-6.8" transform="rotate(150) scale(0.72)"/>
+              <!-- 6 o'clock -->
+              <polygon points="0,-8.5 0.6,-6.8 2.4,-6.8 1,-5.8 1.5,-4.1 0,-5.1 -1.5,-4.1 -1,-5.8 -2.4,-6.8 -0.6,-6.8" transform="rotate(180) scale(0.72)"/>
+              <!-- 7 o'clock -->
+              <polygon points="0,-8.5 0.6,-6.8 2.4,-6.8 1,-5.8 1.5,-4.1 0,-5.1 -1.5,-4.1 -1,-5.8 -2.4,-6.8 -0.6,-6.8" transform="rotate(210) scale(0.72)"/>
+              <!-- 8 o'clock -->
+              <polygon points="0,-8.5 0.6,-6.8 2.4,-6.8 1,-5.8 1.5,-4.1 0,-5.1 -1.5,-4.1 -1,-5.8 -2.4,-6.8 -0.6,-6.8" transform="rotate(240) scale(0.72)"/>
+              <!-- 9 o'clock -->
+              <polygon points="0,-8.5 0.6,-6.8 2.4,-6.8 1,-5.8 1.5,-4.1 0,-5.1 -1.5,-4.1 -1,-5.8 -2.4,-6.8 -0.6,-6.8" transform="rotate(270) scale(0.72)"/>
+              <!-- 10 o'clock -->
+              <polygon points="0,-8.5 0.6,-6.8 2.4,-6.8 1,-5.8 1.5,-4.1 0,-5.1 -1.5,-4.1 -1,-5.8 -2.4,-6.8 -0.6,-6.8" transform="rotate(300) scale(0.72)"/>
+              <!-- 11 o'clock -->
+              <polygon points="0,-8.5 0.6,-6.8 2.4,-6.8 1,-5.8 1.5,-4.1 0,-5.1 -1.5,-4.1 -1,-5.8 -2.4,-6.8 -0.6,-6.8" transform="rotate(330) scale(0.72)"/>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <span class="logo-text">EU Inflation Analyser</span>
+    </a>
+    <div class="topbar-nav">
+      <button class="nav-item active">Overview</button>
+      <button class="nav-item">Forecast</button>
+      <button class="nav-item">Countries</button>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="live-indicator">
+      <span class="live-dot"></span>
+      EUROSTAT LIVE
+    </div>
+    <span class="theme-label">LIGHT</span>
+    <button class="theme-toggle" id="themeToggle" title="Toggle light/dark mode"></button>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">European <em>Inflation</em><br>Dashboard</h1>
+      <p class="page-sub">
+        HICP — Harmonised Index of Consumer Prices &nbsp;·&nbsp; 7 economies &nbsp;·&nbsp; 2015–present
+      </p>
+    </div>
+    <div class="header-meta">
+      <div class="updated-tag" id="updated-tag">
+        Source: Eurostat API — prc_hicp_manr<br>
+        Updated: <span id="last-updated">—</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI ROW -->
+  <div class="kpi-row" id="kpi-row">
+    <div class="loader"><span class="spin"></span> Loading…</div>
+  </div>
+
+  <!-- ROW 1: timeseries + heatmap -->
+  <div class="grid-2-1">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Inflation Over Time</span>
+        <span class="card-tag">Annual Rate %</span>
+      </div>
+      <div class="controls" id="country-controls"></div>
+      <div class="chart-wrap">
+        <canvas id="timeseriesChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Monthly Heatmap</span>
+        <span class="card-tag">Last 24 mo.</span>
+      </div>
+      <div class="heatmap-wrap">
+        <div id="heatmap-container">
+          <div class="loader"><span class="spin"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 2: forecast + bar chart -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">12-Month Forecast</span>
+        <select class="select" id="forecast-select"></select>
+      </div>
+      <div class="forecast-meta" id="forecast-meta"></div>
+      <div class="chart-wrap-short">
+        <canvas id="forecastChart"></canvas>
+      </div>
+      <div class="note">
+        Model: OLS Linear Regression · Training window: 36 months · Band: ±1σ residuals
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Current Rates — All Countries</span>
+        <span class="card-tag">Latest reading</span>
+      </div>
+      <div class="chart-wrap-short">
+        <canvas id="barChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 3: table -->
+  <div class="grid-1">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Country Summary</span>
+        <span class="card-tag">2015–Present</span>
+      </div>
+      <div class="table-wrap" id="table-container">
+        <div class="loader"><span class="spin"></span> Loading…</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <div class="footer-text">
+    Data © <a href="https://ec.europa.eu/eurostat" target="_blank">Eurostat</a> — European Commission.
+    Free reuse with attribution.
+  </div>
+  <div class="footer-text">
+    Built with Python · scikit-learn · Chart.js
+  </div>
+</footer>
+
+<script>
+// ═══════════════════════════════════════
+// EMBEDDED DATA (regenerated by inflation_analysis.py)
+// ═══════════════════════════════════════
+const EMBEDDED_DATA = {"historical": [{"date": "2015-01", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.15, "is_forecast": false}, {"date": "2015-02", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.96, "is_forecast": false}, {"date": "2015-03", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.19, "is_forecast": false}, {"date": "2015-04", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.46, "is_forecast": false}, {"date": "2015-05", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.93, "is_forecast": false}, {"date": "2015-06", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.93, "is_forecast": false}, {"date": "2015-07", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.47, "is_forecast": false}, {"date": "2015-08", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.23, "is_forecast": false}, {"date": "2015-09", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.86, "is_forecast": false}, {"date": "2015-10", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.16, "is_forecast": false}, {"date": "2015-11", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.86, "is_forecast": false}, {"date": "2015-12", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.86, "is_forecast": false}, {"date": "2016-01", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.07, "is_forecast": false}, {"date": "2016-02", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.43, "is_forecast": false}, {"date": "2016-03", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.48, "is_forecast": false}, {"date": "2016-04", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.83, "is_forecast": false}, {"date": "2016-05", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.7, "is_forecast": false}, {"date": "2016-06", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.09, "is_forecast": false}, {"date": "2016-07", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.73, "is_forecast": false}, {"date": "2016-08", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.58, "is_forecast": false}, {"date": "2016-09", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.44, "is_forecast": false}, {"date": "2016-10", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.93, "is_forecast": false}, {"date": "2016-11", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.02, "is_forecast": false}, {"date": "2016-12", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.57, "is_forecast": false}, {"date": "2017-01", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.84, "is_forecast": false}, {"date": "2017-02", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.03, "is_forecast": false}, {"date": "2017-03", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.65, "is_forecast": false}, {"date": "2017-04", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.11, "is_forecast": false}, {"date": "2017-05", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.82, "is_forecast": false}, {"date": "2017-06", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.91, "is_forecast": false}, {"date": "2017-07", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.82, "is_forecast": false}, {"date": "2017-08", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.56, "is_forecast": false}, {"date": "2017-09", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.0, "is_forecast": false}, {"date": "2017-10", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.68, "is_forecast": false}, {"date": "2017-11", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.25, "is_forecast": false}, {"date": "2017-12", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.63, "is_forecast": false}, {"date": "2018-01", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.06, "is_forecast": false}, {"date": "2018-02", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.41, "is_forecast": false}, {"date": "2018-03", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.6, "is_forecast": false}, {"date": "2018-04", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.06, "is_forecast": false}, {"date": "2018-05", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.22, "is_forecast": false}, {"date": "2018-06", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.05, "is_forecast": false}, {"date": "2018-07", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.97, "is_forecast": false}, {"date": "2018-08", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.91, "is_forecast": false}, {"date": "2018-09", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.56, "is_forecast": false}, {"date": "2018-10", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.78, "is_forecast": false}, {"date": "2018-11", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.86, "is_forecast": false}, {"date": "2018-12", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.32, "is_forecast": false}, {"date": "2019-01", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.1, "is_forecast": false}, {"date": "2019-02", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.47, "is_forecast": false}, {"date": "2019-03", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.1, "is_forecast": false}, {"date": "2019-04", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.88, "is_forecast": false}, {"date": "2019-05", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.8, "is_forecast": false}, {"date": "2019-06", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.18, "is_forecast": false}, {"date": "2019-07", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.31, "is_forecast": false}, {"date": "2019-08", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.28, "is_forecast": false}, {"date": "2019-09", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.75, "is_forecast": false}, {"date": "2019-10", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.91, "is_forecast": false}, {"date": "2019-11", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.1, "is_forecast": false}, {"date": "2019-12", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.29, "is_forecast": false}, {"date": "2020-01", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.86, "is_forecast": false}, {"date": "2020-02", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.94, "is_forecast": false}, {"date": "2020-03", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.67, "is_forecast": false}, {"date": "2020-04", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.64, "is_forecast": false}, {"date": "2020-05", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.24, "is_forecast": false}, {"date": "2020-06", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.54, "is_forecast": false}, {"date": "2020-07", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.16, "is_forecast": false}, {"date": "2020-08", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.78, "is_forecast": false}, {"date": "2020-09", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.71, "is_forecast": false}, {"date": "2020-10", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.5, "is_forecast": false}, {"date": "2020-11", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 3.09, "is_forecast": false}, {"date": "2020-12", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 3.75, "is_forecast": false}, {"date": "2021-01", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 3.31, "is_forecast": false}, {"date": "2021-02", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 4.14, "is_forecast": false}, {"date": "2021-03", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.65, "is_forecast": false}, {"date": "2021-04", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 4.22, "is_forecast": false}, {"date": "2021-05", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 4.11, "is_forecast": false}, {"date": "2021-06", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.85, "is_forecast": false}, {"date": "2021-07", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.59, "is_forecast": false}, {"date": "2021-08", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.1, "is_forecast": false}, {"date": "2021-09", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 3.52, "is_forecast": false}, {"date": "2021-10", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 4.36, "is_forecast": false}, {"date": "2021-11", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 5.46, "is_forecast": false}, {"date": "2021-12", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 5.01, "is_forecast": false}, {"date": "2022-01", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 5.41, "is_forecast": false}, {"date": "2022-02", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 6.11, "is_forecast": false}, {"date": "2022-03", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 7.36, "is_forecast": false}, {"date": "2022-04", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 7.61, "is_forecast": false}, {"date": "2022-05", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 7.73, "is_forecast": false}, {"date": "2022-06", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 8.8, "is_forecast": false}, {"date": "2022-07", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 9.13, "is_forecast": false}, {"date": "2022-08", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 10.11, "is_forecast": false}, {"date": "2022-09", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 9.82, "is_forecast": false}, {"date": "2022-10", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 10.2, "is_forecast": false}, {"date": "2022-11", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 9.76, "is_forecast": false}, {"date": "2022-12", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 8.91, "is_forecast": false}, {"date": "2023-01", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 9.2, "is_forecast": false}, {"date": "2023-02", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 8.77, "is_forecast": false}, {"date": "2023-03", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 8.25, "is_forecast": false}, {"date": "2023-04", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 7.74, "is_forecast": false}, {"date": "2023-05", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 6.85, "is_forecast": false}, {"date": "2023-06", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.87, "is_forecast": false}, {"date": "2023-07", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.86, "is_forecast": false}, {"date": "2023-08", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.68, "is_forecast": false}, {"date": "2023-09", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.83, "is_forecast": false}, {"date": "2023-10", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.95, "is_forecast": false}, {"date": "2023-11", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 3.36, "is_forecast": false}, {"date": "2023-12", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.8, "is_forecast": false}, {"date": "2024-01", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.79, "is_forecast": false}, {"date": "2024-02", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.64, "is_forecast": false}, {"date": "2024-03", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.05, "is_forecast": false}, {"date": "2024-04", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.58, "is_forecast": false}, {"date": "2024-05", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.56, "is_forecast": false}, {"date": "2024-06", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 3.24, "is_forecast": false}, {"date": "2024-07", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.4, "is_forecast": false}, {"date": "2024-08", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.51, "is_forecast": false}, {"date": "2024-09", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.36, "is_forecast": false}, {"date": "2024-10", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.98, "is_forecast": false}, {"date": "2024-11", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.63, "is_forecast": false}, {"date": "2024-12", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.48, "is_forecast": false}, {"date": "2025-01", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.45, "is_forecast": false}, {"date": "2025-02", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.89, "is_forecast": false}, {"date": "2025-03", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.55, "is_forecast": false}, {"date": "2025-04", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.66, "is_forecast": false}, {"date": "2025-05", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.22, "is_forecast": false}, {"date": "2025-06", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 2.66, "is_forecast": false}, {"date": "2025-07", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.66, "is_forecast": false}, {"date": "2025-08", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.75, "is_forecast": false}, {"date": "2025-09", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.9, "is_forecast": false}, {"date": "2025-10", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.68, "is_forecast": false}, {"date": "2025-11", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.33, "is_forecast": false}, {"date": "2025-12", "country_code": "EU27_2020", "country_name": "EU Average", "inflation_rate": 1.77, "is_forecast": false}, {"date": "2015-01", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.18, "is_forecast": false}, {"date": "2015-02", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.64, "is_forecast": false}, {"date": "2015-03", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.22, "is_forecast": false}, {"date": "2015-04", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.96, "is_forecast": false}, {"date": "2015-05", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.27, "is_forecast": false}, {"date": "2015-06", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.4, "is_forecast": false}, {"date": "2015-07", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.74, "is_forecast": false}, {"date": "2015-08", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.13, "is_forecast": false}, {"date": "2015-09", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.57, "is_forecast": false}, {"date": "2015-10", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.89, "is_forecast": false}, {"date": "2015-11", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.02, "is_forecast": false}, {"date": "2015-12", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.56, "is_forecast": false}, {"date": "2016-01", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.58, "is_forecast": false}, {"date": "2016-02", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.73, "is_forecast": false}, {"date": "2016-03", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.13, "is_forecast": false}, {"date": "2016-04", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.1, "is_forecast": false}, {"date": "2016-05", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.66, "is_forecast": false}, {"date": "2016-06", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.59, "is_forecast": false}, {"date": "2016-07", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.58, "is_forecast": false}, {"date": "2016-08", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.6, "is_forecast": false}, {"date": "2016-09", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.3, "is_forecast": false}, {"date": "2016-10", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.57, "is_forecast": false}, {"date": "2016-11", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.59, "is_forecast": false}, {"date": "2016-12", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.29, "is_forecast": false}, {"date": "2017-01", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.06, "is_forecast": false}, {"date": "2017-02", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.64, "is_forecast": false}, {"date": "2017-03", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.14, "is_forecast": false}, {"date": "2017-04", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.7, "is_forecast": false}, {"date": "2017-05", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.21, "is_forecast": false}, {"date": "2017-06", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.74, "is_forecast": false}, {"date": "2017-07", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.85, "is_forecast": false}, {"date": "2017-08", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.25, "is_forecast": false}, {"date": "2017-09", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.79, "is_forecast": false}, {"date": "2017-10", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.62, "is_forecast": false}, {"date": "2017-11", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.75, "is_forecast": false}, {"date": "2017-12", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.07, "is_forecast": false}, {"date": "2018-01", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.43, "is_forecast": false}, {"date": "2018-02", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.27, "is_forecast": false}, {"date": "2018-03", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.23, "is_forecast": false}, {"date": "2018-04", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.26, "is_forecast": false}, {"date": "2018-05", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.48, "is_forecast": false}, {"date": "2018-06", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.6, "is_forecast": false}, {"date": "2018-07", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.58, "is_forecast": false}, {"date": "2018-08", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.75, "is_forecast": false}, {"date": "2018-09", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.5, "is_forecast": false}, {"date": "2018-10", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.94, "is_forecast": false}, {"date": "2018-11", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.42, "is_forecast": false}, {"date": "2018-12", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.32, "is_forecast": false}, {"date": "2019-01", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.69, "is_forecast": false}, {"date": "2019-02", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.24, "is_forecast": false}, {"date": "2019-03", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.18, "is_forecast": false}, {"date": "2019-04", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.64, "is_forecast": false}, {"date": "2019-05", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.43, "is_forecast": false}, {"date": "2019-06", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.71, "is_forecast": false}, {"date": "2019-07", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.64, "is_forecast": false}, {"date": "2019-08", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.48, "is_forecast": false}, {"date": "2019-09", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.25, "is_forecast": false}, {"date": "2019-10", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.05, "is_forecast": false}, {"date": "2019-11", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.37, "is_forecast": false}, {"date": "2019-12", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.76, "is_forecast": false}, {"date": "2020-01", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.56, "is_forecast": false}, {"date": "2020-02", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.13, "is_forecast": false}, {"date": "2020-03", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.55, "is_forecast": false}, {"date": "2020-04", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.62, "is_forecast": false}, {"date": "2020-05", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.23, "is_forecast": false}, {"date": "2020-06", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.56, "is_forecast": false}, {"date": "2020-07", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.72, "is_forecast": false}, {"date": "2020-08", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.44, "is_forecast": false}, {"date": "2020-09", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.24, "is_forecast": false}, {"date": "2020-10", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.52, "is_forecast": false}, {"date": "2020-11", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.92, "is_forecast": false}, {"date": "2020-12", "country_code": "DE", "country_name": "Germany", "inflation_rate": 3.11, "is_forecast": false}, {"date": "2021-01", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.33, "is_forecast": false}, {"date": "2021-02", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.71, "is_forecast": false}, {"date": "2021-03", "country_code": "DE", "country_name": "Germany", "inflation_rate": 3.49, "is_forecast": false}, {"date": "2021-04", "country_code": "DE", "country_name": "Germany", "inflation_rate": 3.68, "is_forecast": false}, {"date": "2021-05", "country_code": "DE", "country_name": "Germany", "inflation_rate": 3.88, "is_forecast": false}, {"date": "2021-06", "country_code": "DE", "country_name": "Germany", "inflation_rate": 3.43, "is_forecast": false}, {"date": "2021-07", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.36, "is_forecast": false}, {"date": "2021-08", "country_code": "DE", "country_name": "Germany", "inflation_rate": 3.21, "is_forecast": false}, {"date": "2021-09", "country_code": "DE", "country_name": "Germany", "inflation_rate": 3.69, "is_forecast": false}, {"date": "2021-10", "country_code": "DE", "country_name": "Germany", "inflation_rate": 4.11, "is_forecast": false}, {"date": "2021-11", "country_code": "DE", "country_name": "Germany", "inflation_rate": 4.19, "is_forecast": false}, {"date": "2021-12", "country_code": "DE", "country_name": "Germany", "inflation_rate": 5.3, "is_forecast": false}, {"date": "2022-01", "country_code": "DE", "country_name": "Germany", "inflation_rate": 5.11, "is_forecast": false}, {"date": "2022-02", "country_code": "DE", "country_name": "Germany", "inflation_rate": 5.95, "is_forecast": false}, {"date": "2022-03", "country_code": "DE", "country_name": "Germany", "inflation_rate": 6.39, "is_forecast": false}, {"date": "2022-04", "country_code": "DE", "country_name": "Germany", "inflation_rate": 7.25, "is_forecast": false}, {"date": "2022-05", "country_code": "DE", "country_name": "Germany", "inflation_rate": 8.93, "is_forecast": false}, {"date": "2022-06", "country_code": "DE", "country_name": "Germany", "inflation_rate": 7.41, "is_forecast": false}, {"date": "2022-07", "country_code": "DE", "country_name": "Germany", "inflation_rate": 9.26, "is_forecast": false}, {"date": "2022-08", "country_code": "DE", "country_name": "Germany", "inflation_rate": 8.68, "is_forecast": false}, {"date": "2022-09", "country_code": "DE", "country_name": "Germany", "inflation_rate": 9.82, "is_forecast": false}, {"date": "2022-10", "country_code": "DE", "country_name": "Germany", "inflation_rate": 10.65, "is_forecast": false}, {"date": "2022-11", "country_code": "DE", "country_name": "Germany", "inflation_rate": 9.79, "is_forecast": false}, {"date": "2022-12", "country_code": "DE", "country_name": "Germany", "inflation_rate": 8.88, "is_forecast": false}, {"date": "2023-01", "country_code": "DE", "country_name": "Germany", "inflation_rate": 8.57, "is_forecast": false}, {"date": "2023-02", "country_code": "DE", "country_name": "Germany", "inflation_rate": 8.68, "is_forecast": false}, {"date": "2023-03", "country_code": "DE", "country_name": "Germany", "inflation_rate": 7.66, "is_forecast": false}, {"date": "2023-04", "country_code": "DE", "country_name": "Germany", "inflation_rate": 7.59, "is_forecast": false}, {"date": "2023-05", "country_code": "DE", "country_name": "Germany", "inflation_rate": 7.07, "is_forecast": false}, {"date": "2023-06", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.05, "is_forecast": false}, {"date": "2023-07", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.86, "is_forecast": false}, {"date": "2023-08", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.38, "is_forecast": false}, {"date": "2023-09", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.55, "is_forecast": false}, {"date": "2023-10", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.18, "is_forecast": false}, {"date": "2023-11", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.9, "is_forecast": false}, {"date": "2023-12", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.32, "is_forecast": false}, {"date": "2024-01", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.79, "is_forecast": false}, {"date": "2024-02", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.97, "is_forecast": false}, {"date": "2024-03", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.12, "is_forecast": false}, {"date": "2024-04", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.2, "is_forecast": false}, {"date": "2024-05", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.55, "is_forecast": false}, {"date": "2024-06", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.77, "is_forecast": false}, {"date": "2024-07", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.7, "is_forecast": false}, {"date": "2024-08", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.62, "is_forecast": false}, {"date": "2024-09", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.31, "is_forecast": false}, {"date": "2024-10", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.87, "is_forecast": false}, {"date": "2024-11", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.34, "is_forecast": false}, {"date": "2024-12", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.96, "is_forecast": false}, {"date": "2025-01", "country_code": "DE", "country_name": "Germany", "inflation_rate": 2.29, "is_forecast": false}, {"date": "2025-02", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.93, "is_forecast": false}, {"date": "2025-03", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.14, "is_forecast": false}, {"date": "2025-04", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.42, "is_forecast": false}, {"date": "2025-05", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.91, "is_forecast": false}, {"date": "2025-06", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.29, "is_forecast": false}, {"date": "2025-07", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.6, "is_forecast": false}, {"date": "2025-08", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.67, "is_forecast": false}, {"date": "2025-09", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.13, "is_forecast": false}, {"date": "2025-10", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.36, "is_forecast": false}, {"date": "2025-11", "country_code": "DE", "country_name": "Germany", "inflation_rate": 0.37, "is_forecast": false}, {"date": "2025-12", "country_code": "DE", "country_name": "Germany", "inflation_rate": 1.01, "is_forecast": false}, {"date": "2015-01", "country_code": "FR", "country_name": "France", "inflation_rate": 1.12, "is_forecast": false}, {"date": "2015-02", "country_code": "FR", "country_name": "France", "inflation_rate": 0.83, "is_forecast": false}, {"date": "2015-03", "country_code": "FR", "country_name": "France", "inflation_rate": 1.69, "is_forecast": false}, {"date": "2015-04", "country_code": "FR", "country_name": "France", "inflation_rate": 0.77, "is_forecast": false}, {"date": "2015-05", "country_code": "FR", "country_name": "France", "inflation_rate": 1.07, "is_forecast": false}, {"date": "2015-06", "country_code": "FR", "country_name": "France", "inflation_rate": 1.24, "is_forecast": false}, {"date": "2015-07", "country_code": "FR", "country_name": "France", "inflation_rate": 1.63, "is_forecast": false}, {"date": "2015-08", "country_code": "FR", "country_name": "France", "inflation_rate": 0.77, "is_forecast": false}, {"date": "2015-09", "country_code": "FR", "country_name": "France", "inflation_rate": 1.55, "is_forecast": false}, {"date": "2015-10", "country_code": "FR", "country_name": "France", "inflation_rate": 1.2, "is_forecast": false}, {"date": "2015-11", "country_code": "FR", "country_name": "France", "inflation_rate": 0.91, "is_forecast": false}, {"date": "2015-12", "country_code": "FR", "country_name": "France", "inflation_rate": 1.34, "is_forecast": false}, {"date": "2016-01", "country_code": "FR", "country_name": "France", "inflation_rate": 1.26, "is_forecast": false}, {"date": "2016-02", "country_code": "FR", "country_name": "France", "inflation_rate": 1.02, "is_forecast": false}, {"date": "2016-03", "country_code": "FR", "country_name": "France", "inflation_rate": 1.22, "is_forecast": false}, {"date": "2016-04", "country_code": "FR", "country_name": "France", "inflation_rate": 1.08, "is_forecast": false}, {"date": "2016-05", "country_code": "FR", "country_name": "France", "inflation_rate": 1.23, "is_forecast": false}, {"date": "2016-06", "country_code": "FR", "country_name": "France", "inflation_rate": 1.4, "is_forecast": false}, {"date": "2016-07", "country_code": "FR", "country_name": "France", "inflation_rate": 1.68, "is_forecast": false}, {"date": "2016-08", "country_code": "FR", "country_name": "France", "inflation_rate": 0.83, "is_forecast": false}, {"date": "2016-09", "country_code": "FR", "country_name": "France", "inflation_rate": 1.84, "is_forecast": false}, {"date": "2016-10", "country_code": "FR", "country_name": "France", "inflation_rate": 0.61, "is_forecast": false}, {"date": "2016-11", "country_code": "FR", "country_name": "France", "inflation_rate": 1.15, "is_forecast": false}, {"date": "2016-12", "country_code": "FR", "country_name": "France", "inflation_rate": 1.38, "is_forecast": false}, {"date": "2017-01", "country_code": "FR", "country_name": "France", "inflation_rate": 1.28, "is_forecast": false}, {"date": "2017-02", "country_code": "FR", "country_name": "France", "inflation_rate": 1.01, "is_forecast": false}, {"date": "2017-03", "country_code": "FR", "country_name": "France", "inflation_rate": 1.14, "is_forecast": false}, {"date": "2017-04", "country_code": "FR", "country_name": "France", "inflation_rate": 1.05, "is_forecast": false}, {"date": "2017-05", "country_code": "FR", "country_name": "France", "inflation_rate": 1.02, "is_forecast": false}, {"date": "2017-06", "country_code": "FR", "country_name": "France", "inflation_rate": 1.45, "is_forecast": false}, {"date": "2017-07", "country_code": "FR", "country_name": "France", "inflation_rate": 1.31, "is_forecast": false}, {"date": "2017-08", "country_code": "FR", "country_name": "France", "inflation_rate": 0.99, "is_forecast": false}, {"date": "2017-09", "country_code": "FR", "country_name": "France", "inflation_rate": 1.47, "is_forecast": false}, {"date": "2017-10", "country_code": "FR", "country_name": "France", "inflation_rate": 1.29, "is_forecast": false}, {"date": "2017-11", "country_code": "FR", "country_name": "France", "inflation_rate": 1.44, "is_forecast": false}, {"date": "2017-12", "country_code": "FR", "country_name": "France", "inflation_rate": 1.39, "is_forecast": false}, {"date": "2018-01", "country_code": "FR", "country_name": "France", "inflation_rate": 0.95, "is_forecast": false}, {"date": "2018-02", "country_code": "FR", "country_name": "France", "inflation_rate": 1.03, "is_forecast": false}, {"date": "2018-03", "country_code": "FR", "country_name": "France", "inflation_rate": 1.42, "is_forecast": false}, {"date": "2018-04", "country_code": "FR", "country_name": "France", "inflation_rate": 1.38, "is_forecast": false}, {"date": "2018-05", "country_code": "FR", "country_name": "France", "inflation_rate": 1.19, "is_forecast": false}, {"date": "2018-06", "country_code": "FR", "country_name": "France", "inflation_rate": 1.24, "is_forecast": false}, {"date": "2018-07", "country_code": "FR", "country_name": "France", "inflation_rate": 1.58, "is_forecast": false}, {"date": "2018-08", "country_code": "FR", "country_name": "France", "inflation_rate": 1.02, "is_forecast": false}, {"date": "2018-09", "country_code": "FR", "country_name": "France", "inflation_rate": 1.36, "is_forecast": false}, {"date": "2018-10", "country_code": "FR", "country_name": "France", "inflation_rate": 1.14, "is_forecast": false}, {"date": "2018-11", "country_code": "FR", "country_name": "France", "inflation_rate": 1.13, "is_forecast": false}, {"date": "2018-12", "country_code": "FR", "country_name": "France", "inflation_rate": 1.53, "is_forecast": false}, {"date": "2019-01", "country_code": "FR", "country_name": "France", "inflation_rate": 1.45, "is_forecast": false}, {"date": "2019-02", "country_code": "FR", "country_name": "France", "inflation_rate": 1.44, "is_forecast": false}, {"date": "2019-03", "country_code": "FR", "country_name": "France", "inflation_rate": 1.59, "is_forecast": false}, {"date": "2019-04", "country_code": "FR", "country_name": "France", "inflation_rate": 1.21, "is_forecast": false}, {"date": "2019-05", "country_code": "FR", "country_name": "France", "inflation_rate": 1.4, "is_forecast": false}, {"date": "2019-06", "country_code": "FR", "country_name": "France", "inflation_rate": 1.11, "is_forecast": false}, {"date": "2019-07", "country_code": "FR", "country_name": "France", "inflation_rate": 1.3, "is_forecast": false}, {"date": "2019-08", "country_code": "FR", "country_name": "France", "inflation_rate": 1.16, "is_forecast": false}, {"date": "2019-09", "country_code": "FR", "country_name": "France", "inflation_rate": 1.23, "is_forecast": false}, {"date": "2019-10", "country_code": "FR", "country_name": "France", "inflation_rate": 1.38, "is_forecast": false}, {"date": "2019-11", "country_code": "FR", "country_name": "France", "inflation_rate": 0.95, "is_forecast": false}, {"date": "2019-12", "country_code": "FR", "country_name": "France", "inflation_rate": 1.83, "is_forecast": false}, {"date": "2020-01", "country_code": "FR", "country_name": "France", "inflation_rate": 0.9, "is_forecast": false}, {"date": "2020-02", "country_code": "FR", "country_name": "France", "inflation_rate": 0.84, "is_forecast": false}, {"date": "2020-03", "country_code": "FR", "country_name": "France", "inflation_rate": 1.55, "is_forecast": false}, {"date": "2020-04", "country_code": "FR", "country_name": "France", "inflation_rate": 1.44, "is_forecast": false}, {"date": "2020-05", "country_code": "FR", "country_name": "France", "inflation_rate": 1.39, "is_forecast": false}, {"date": "2020-06", "country_code": "FR", "country_name": "France", "inflation_rate": 1.45, "is_forecast": false}, {"date": "2020-07", "country_code": "FR", "country_name": "France", "inflation_rate": 1.33, "is_forecast": false}, {"date": "2020-08", "country_code": "FR", "country_name": "France", "inflation_rate": 1.11, "is_forecast": false}, {"date": "2020-09", "country_code": "FR", "country_name": "France", "inflation_rate": 1.64, "is_forecast": false}, {"date": "2020-10", "country_code": "FR", "country_name": "France", "inflation_rate": 1.47, "is_forecast": false}, {"date": "2020-11", "country_code": "FR", "country_name": "France", "inflation_rate": 2.27, "is_forecast": false}, {"date": "2020-12", "country_code": "FR", "country_name": "France", "inflation_rate": 1.95, "is_forecast": false}, {"date": "2021-01", "country_code": "FR", "country_name": "France", "inflation_rate": 1.82, "is_forecast": false}, {"date": "2021-02", "country_code": "FR", "country_name": "France", "inflation_rate": 2.16, "is_forecast": false}, {"date": "2021-03", "country_code": "FR", "country_name": "France", "inflation_rate": 2.59, "is_forecast": false}, {"date": "2021-04", "country_code": "FR", "country_name": "France", "inflation_rate": 2.33, "is_forecast": false}, {"date": "2021-05", "country_code": "FR", "country_name": "France", "inflation_rate": 2.36, "is_forecast": false}, {"date": "2021-06", "country_code": "FR", "country_name": "France", "inflation_rate": 1.32, "is_forecast": false}, {"date": "2021-07", "country_code": "FR", "country_name": "France", "inflation_rate": 1.71, "is_forecast": false}, {"date": "2021-08", "country_code": "FR", "country_name": "France", "inflation_rate": 1.73, "is_forecast": false}, {"date": "2021-09", "country_code": "FR", "country_name": "France", "inflation_rate": 2.14, "is_forecast": false}, {"date": "2021-10", "country_code": "FR", "country_name": "France", "inflation_rate": 2.88, "is_forecast": false}, {"date": "2021-11", "country_code": "FR", "country_name": "France", "inflation_rate": 2.43, "is_forecast": false}, {"date": "2021-12", "country_code": "FR", "country_name": "France", "inflation_rate": 2.84, "is_forecast": false}, {"date": "2022-01", "country_code": "FR", "country_name": "France", "inflation_rate": 3.58, "is_forecast": false}, {"date": "2022-02", "country_code": "FR", "country_name": "France", "inflation_rate": 4.22, "is_forecast": false}, {"date": "2022-03", "country_code": "FR", "country_name": "France", "inflation_rate": 4.87, "is_forecast": false}, {"date": "2022-04", "country_code": "FR", "country_name": "France", "inflation_rate": 5.85, "is_forecast": false}, {"date": "2022-05", "country_code": "FR", "country_name": "France", "inflation_rate": 5.93, "is_forecast": false}, {"date": "2022-06", "country_code": "FR", "country_name": "France", "inflation_rate": 5.81, "is_forecast": false}, {"date": "2022-07", "country_code": "FR", "country_name": "France", "inflation_rate": 6.27, "is_forecast": false}, {"date": "2022-08", "country_code": "FR", "country_name": "France", "inflation_rate": 6.17, "is_forecast": false}, {"date": "2022-09", "country_code": "FR", "country_name": "France", "inflation_rate": 7.06, "is_forecast": false}, {"date": "2022-10", "country_code": "FR", "country_name": "France", "inflation_rate": 7.06, "is_forecast": false}, {"date": "2022-11", "country_code": "FR", "country_name": "France", "inflation_rate": 7.0, "is_forecast": false}, {"date": "2022-12", "country_code": "FR", "country_name": "France", "inflation_rate": 6.24, "is_forecast": false}, {"date": "2023-01", "country_code": "FR", "country_name": "France", "inflation_rate": 6.47, "is_forecast": false}, {"date": "2023-02", "country_code": "FR", "country_name": "France", "inflation_rate": 6.57, "is_forecast": false}, {"date": "2023-03", "country_code": "FR", "country_name": "France", "inflation_rate": 5.61, "is_forecast": false}, {"date": "2023-04", "country_code": "FR", "country_name": "France", "inflation_rate": 5.51, "is_forecast": false}, {"date": "2023-05", "country_code": "FR", "country_name": "France", "inflation_rate": 5.31, "is_forecast": false}, {"date": "2023-06", "country_code": "FR", "country_name": "France", "inflation_rate": 1.68, "is_forecast": false}, {"date": "2023-07", "country_code": "FR", "country_name": "France", "inflation_rate": 1.84, "is_forecast": false}, {"date": "2023-08", "country_code": "FR", "country_name": "France", "inflation_rate": 1.75, "is_forecast": false}, {"date": "2023-09", "country_code": "FR", "country_name": "France", "inflation_rate": 1.75, "is_forecast": false}, {"date": "2023-10", "country_code": "FR", "country_name": "France", "inflation_rate": 1.47, "is_forecast": false}, {"date": "2023-11", "country_code": "FR", "country_name": "France", "inflation_rate": 1.68, "is_forecast": false}, {"date": "2023-12", "country_code": "FR", "country_name": "France", "inflation_rate": 1.8, "is_forecast": false}, {"date": "2024-01", "country_code": "FR", "country_name": "France", "inflation_rate": 2.06, "is_forecast": false}, {"date": "2024-02", "country_code": "FR", "country_name": "France", "inflation_rate": 1.89, "is_forecast": false}, {"date": "2024-03", "country_code": "FR", "country_name": "France", "inflation_rate": 2.22, "is_forecast": false}, {"date": "2024-04", "country_code": "FR", "country_name": "France", "inflation_rate": 1.32, "is_forecast": false}, {"date": "2024-05", "country_code": "FR", "country_name": "France", "inflation_rate": 1.79, "is_forecast": false}, {"date": "2024-06", "country_code": "FR", "country_name": "France", "inflation_rate": 1.56, "is_forecast": false}, {"date": "2024-07", "country_code": "FR", "country_name": "France", "inflation_rate": 2.13, "is_forecast": false}, {"date": "2024-08", "country_code": "FR", "country_name": "France", "inflation_rate": 1.21, "is_forecast": false}, {"date": "2024-09", "country_code": "FR", "country_name": "France", "inflation_rate": 1.17, "is_forecast": false}, {"date": "2024-10", "country_code": "FR", "country_name": "France", "inflation_rate": 1.22, "is_forecast": false}, {"date": "2024-11", "country_code": "FR", "country_name": "France", "inflation_rate": 0.74, "is_forecast": false}, {"date": "2024-12", "country_code": "FR", "country_name": "France", "inflation_rate": 1.19, "is_forecast": false}, {"date": "2025-01", "country_code": "FR", "country_name": "France", "inflation_rate": 1.1, "is_forecast": false}, {"date": "2025-02", "country_code": "FR", "country_name": "France", "inflation_rate": 1.35, "is_forecast": false}, {"date": "2025-03", "country_code": "FR", "country_name": "France", "inflation_rate": 1.38, "is_forecast": false}, {"date": "2025-04", "country_code": "FR", "country_name": "France", "inflation_rate": 1.81, "is_forecast": false}, {"date": "2025-05", "country_code": "FR", "country_name": "France", "inflation_rate": 1.51, "is_forecast": false}, {"date": "2025-06", "country_code": "FR", "country_name": "France", "inflation_rate": 1.03, "is_forecast": false}, {"date": "2025-07", "country_code": "FR", "country_name": "France", "inflation_rate": 0.91, "is_forecast": false}, {"date": "2025-08", "country_code": "FR", "country_name": "France", "inflation_rate": 1.3, "is_forecast": false}, {"date": "2025-09", "country_code": "FR", "country_name": "France", "inflation_rate": 0.73, "is_forecast": false}, {"date": "2025-10", "country_code": "FR", "country_name": "France", "inflation_rate": 1.65, "is_forecast": false}, {"date": "2025-11", "country_code": "FR", "country_name": "France", "inflation_rate": 1.43, "is_forecast": false}, {"date": "2025-12", "country_code": "FR", "country_name": "France", "inflation_rate": 0.91, "is_forecast": false}, {"date": "2015-01", "country_code": "ES", "country_name": "Spain", "inflation_rate": 0.89, "is_forecast": false}, {"date": "2015-02", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.81, "is_forecast": false}, {"date": "2015-03", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.37, "is_forecast": false}, {"date": "2015-04", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.77, "is_forecast": false}, {"date": "2015-05", "country_code": "ES", "country_name": "Spain", "inflation_rate": 0.92, "is_forecast": false}, {"date": "2015-06", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.22, "is_forecast": false}, {"date": "2015-07", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.4, "is_forecast": false}, {"date": "2015-08", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.41, "is_forecast": false}, {"date": "2015-09", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.26, "is_forecast": false}, {"date": "2015-10", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.59, "is_forecast": false}, {"date": "2015-11", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.08, "is_forecast": false}, {"date": "2015-12", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.36, "is_forecast": false}, {"date": "2016-01", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.44, "is_forecast": false}, {"date": "2016-02", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.55, "is_forecast": false}, {"date": "2016-03", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.61, "is_forecast": false}, {"date": "2016-04", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.06, "is_forecast": false}, {"date": "2016-05", "country_code": "ES", "country_name": "Spain", "inflation_rate": 0.94, "is_forecast": false}, {"date": "2016-06", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.78, "is_forecast": false}, {"date": "2016-07", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.5, "is_forecast": false}, {"date": "2016-08", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.18, "is_forecast": false}, {"date": "2016-09", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.87, "is_forecast": false}, {"date": "2016-10", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.43, "is_forecast": false}, {"date": "2016-11", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.75, "is_forecast": false}, {"date": "2016-12", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.42, "is_forecast": false}, {"date": "2017-01", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.02, "is_forecast": false}, {"date": "2017-02", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.93, "is_forecast": false}, {"date": "2017-03", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.33, "is_forecast": false}, {"date": "2017-04", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.69, "is_forecast": false}, {"date": "2017-05", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.59, "is_forecast": false}, {"date": "2017-06", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.81, "is_forecast": false}, {"date": "2017-07", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.11, "is_forecast": false}, {"date": "2017-08", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.61, "is_forecast": false}, {"date": "2017-09", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.72, "is_forecast": false}, {"date": "2017-10", "country_code": "ES", "country_name": "Spain", "inflation_rate": 0.87, "is_forecast": false}, {"date": "2017-11", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.05, "is_forecast": false}, {"date": "2017-12", "country_code": "ES", "country_name": "Spain", "inflation_rate": 0.79, "is_forecast": false}, {"date": "2018-01", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.32, "is_forecast": false}, {"date": "2018-02", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.62, "is_forecast": false}, {"date": "2018-03", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.85, "is_forecast": false}, {"date": "2018-04", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.42, "is_forecast": false}, {"date": "2018-05", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.89, "is_forecast": false}, {"date": "2018-06", "country_code": "ES", "country_name": "Spain", "inflation_rate": 0.99, "is_forecast": false}, {"date": "2018-07", "country_code": "ES", "country_name": "Spain", "inflation_rate": 0.89, "is_forecast": false}, {"date": "2018-08", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.38, "is_forecast": false}, {"date": "2018-09", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.52, "is_forecast": false}, {"date": "2018-10", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.39, "is_forecast": false}, {"date": "2018-11", "country_code": "ES", "country_name": "Spain", "inflation_rate": 0.78, "is_forecast": false}, {"date": "2018-12", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.37, "is_forecast": false}, {"date": "2019-01", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.01, "is_forecast": false}, {"date": "2019-02", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.6, "is_forecast": false}, {"date": "2019-03", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.51, "is_forecast": false}, {"date": "2019-04", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.12, "is_forecast": false}, {"date": "2019-05", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.25, "is_forecast": false}, {"date": "2019-06", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.08, "is_forecast": false}, {"date": "2019-07", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.38, "is_forecast": false}, {"date": "2019-08", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.69, "is_forecast": false}, {"date": "2019-09", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.1, "is_forecast": false}, {"date": "2019-10", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.55, "is_forecast": false}, {"date": "2019-11", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.24, "is_forecast": false}, {"date": "2019-12", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.16, "is_forecast": false}, {"date": "2020-01", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.37, "is_forecast": false}, {"date": "2020-02", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.09, "is_forecast": false}, {"date": "2020-03", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.23, "is_forecast": false}, {"date": "2020-04", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.04, "is_forecast": false}, {"date": "2020-05", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.99, "is_forecast": false}, {"date": "2020-06", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.41, "is_forecast": false}, {"date": "2020-07", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.33, "is_forecast": false}, {"date": "2020-08", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.9, "is_forecast": false}, {"date": "2020-09", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.98, "is_forecast": false}, {"date": "2020-10", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.15, "is_forecast": false}, {"date": "2020-11", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.69, "is_forecast": false}, {"date": "2020-12", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.96, "is_forecast": false}, {"date": "2021-01", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.65, "is_forecast": false}, {"date": "2021-02", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.84, "is_forecast": false}, {"date": "2021-03", "country_code": "ES", "country_name": "Spain", "inflation_rate": 3.17, "is_forecast": false}, {"date": "2021-04", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.57, "is_forecast": false}, {"date": "2021-05", "country_code": "ES", "country_name": "Spain", "inflation_rate": 3.09, "is_forecast": false}, {"date": "2021-06", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.08, "is_forecast": false}, {"date": "2021-07", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.83, "is_forecast": false}, {"date": "2021-08", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.48, "is_forecast": false}, {"date": "2021-09", "country_code": "ES", "country_name": "Spain", "inflation_rate": 3.5, "is_forecast": false}, {"date": "2021-10", "country_code": "ES", "country_name": "Spain", "inflation_rate": 3.97, "is_forecast": false}, {"date": "2021-11", "country_code": "ES", "country_name": "Spain", "inflation_rate": 5.95, "is_forecast": false}, {"date": "2021-12", "country_code": "ES", "country_name": "Spain", "inflation_rate": 5.58, "is_forecast": false}, {"date": "2022-01", "country_code": "ES", "country_name": "Spain", "inflation_rate": 5.55, "is_forecast": false}, {"date": "2022-02", "country_code": "ES", "country_name": "Spain", "inflation_rate": 5.74, "is_forecast": false}, {"date": "2022-03", "country_code": "ES", "country_name": "Spain", "inflation_rate": 6.02, "is_forecast": false}, {"date": "2022-04", "country_code": "ES", "country_name": "Spain", "inflation_rate": 7.53, "is_forecast": false}, {"date": "2022-05", "country_code": "ES", "country_name": "Spain", "inflation_rate": 7.65, "is_forecast": false}, {"date": "2022-06", "country_code": "ES", "country_name": "Spain", "inflation_rate": 7.92, "is_forecast": false}, {"date": "2022-07", "country_code": "ES", "country_name": "Spain", "inflation_rate": 8.91, "is_forecast": false}, {"date": "2022-08", "country_code": "ES", "country_name": "Spain", "inflation_rate": 9.3, "is_forecast": false}, {"date": "2022-09", "country_code": "ES", "country_name": "Spain", "inflation_rate": 11.28, "is_forecast": false}, {"date": "2022-10", "country_code": "ES", "country_name": "Spain", "inflation_rate": 10.96, "is_forecast": false}, {"date": "2022-11", "country_code": "ES", "country_name": "Spain", "inflation_rate": 10.12, "is_forecast": false}, {"date": "2022-12", "country_code": "ES", "country_name": "Spain", "inflation_rate": 10.23, "is_forecast": false}, {"date": "2023-01", "country_code": "ES", "country_name": "Spain", "inflation_rate": 9.19, "is_forecast": false}, {"date": "2023-02", "country_code": "ES", "country_name": "Spain", "inflation_rate": 8.33, "is_forecast": false}, {"date": "2023-03", "country_code": "ES", "country_name": "Spain", "inflation_rate": 8.8, "is_forecast": false}, {"date": "2023-04", "country_code": "ES", "country_name": "Spain", "inflation_rate": 7.92, "is_forecast": false}, {"date": "2023-05", "country_code": "ES", "country_name": "Spain", "inflation_rate": 6.81, "is_forecast": false}, {"date": "2023-06", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.04, "is_forecast": false}, {"date": "2023-07", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.81, "is_forecast": false}, {"date": "2023-08", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.63, "is_forecast": false}, {"date": "2023-09", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.29, "is_forecast": false}, {"date": "2023-10", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.56, "is_forecast": false}, {"date": "2023-11", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.53, "is_forecast": false}, {"date": "2023-12", "country_code": "ES", "country_name": "Spain", "inflation_rate": 2.09, "is_forecast": false}, {"date": "2024-01", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.7, "is_forecast": false}, {"date": "2024-02", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.72, "is_forecast": false}, {"date": "2024-03", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.66, "is_forecast": false}, {"date": "2024-04", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.55, "is_forecast": false}, {"date": "2024-05", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.79, "is_forecast": false}, {"date": "2024-06", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.5, "is_forecast": false}, {"date": "2024-07", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.8, "is_forecast": false}, {"date": "2024-08", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.68, "is_forecast": false}, {"date": "2024-09", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.59, "is_forecast": false}, {"date": "2024-10", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.36, "is_forecast": false}, {"date": "2024-11", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.43, "is_forecast": false}, {"date": "2024-12", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.8, "is_forecast": false}, {"date": "2025-01", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.7, "is_forecast": false}, {"date": "2025-02", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.22, "is_forecast": false}, {"date": "2025-03", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.52, "is_forecast": false}, {"date": "2025-04", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.68, "is_forecast": false}, {"date": "2025-05", "country_code": "ES", "country_name": "Spain", "inflation_rate": 0.93, "is_forecast": false}, {"date": "2025-06", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.56, "is_forecast": false}, {"date": "2025-07", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.17, "is_forecast": false}, {"date": "2025-08", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.51, "is_forecast": false}, {"date": "2025-09", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.08, "is_forecast": false}, {"date": "2025-10", "country_code": "ES", "country_name": "Spain", "inflation_rate": 0.74, "is_forecast": false}, {"date": "2025-11", "country_code": "ES", "country_name": "Spain", "inflation_rate": 0.77, "is_forecast": false}, {"date": "2025-12", "country_code": "ES", "country_name": "Spain", "inflation_rate": 1.24, "is_forecast": false}, {"date": "2015-01", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.08, "is_forecast": false}, {"date": "2015-02", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.73, "is_forecast": false}, {"date": "2015-03", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.19, "is_forecast": false}, {"date": "2015-04", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.5, "is_forecast": false}, {"date": "2015-05", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.98, "is_forecast": false}, {"date": "2015-06", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.64, "is_forecast": false}, {"date": "2015-07", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.8, "is_forecast": false}, {"date": "2015-08", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.01, "is_forecast": false}, {"date": "2015-09", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.74, "is_forecast": false}, {"date": "2015-10", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.88, "is_forecast": false}, {"date": "2015-11", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.3, "is_forecast": false}, {"date": "2015-12", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.83, "is_forecast": false}, {"date": "2016-01", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.25, "is_forecast": false}, {"date": "2016-02", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.66, "is_forecast": false}, {"date": "2016-03", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.16, "is_forecast": false}, {"date": "2016-04", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.43, "is_forecast": false}, {"date": "2016-05", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.26, "is_forecast": false}, {"date": "2016-06", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.76, "is_forecast": false}, {"date": "2016-07", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.17, "is_forecast": false}, {"date": "2016-08", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.94, "is_forecast": false}, {"date": "2016-09", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.11, "is_forecast": false}, {"date": "2016-10", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.82, "is_forecast": false}, {"date": "2016-11", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.03, "is_forecast": false}, {"date": "2016-12", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.95, "is_forecast": false}, {"date": "2017-01", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.35, "is_forecast": false}, {"date": "2017-02", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.08, "is_forecast": false}, {"date": "2017-03", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.1, "is_forecast": false}, {"date": "2017-04", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.88, "is_forecast": false}, {"date": "2017-05", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.85, "is_forecast": false}, {"date": "2017-06", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.87, "is_forecast": false}, {"date": "2017-07", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.12, "is_forecast": false}, {"date": "2017-08", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.87, "is_forecast": false}, {"date": "2017-09", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.09, "is_forecast": false}, {"date": "2017-10", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.62, "is_forecast": false}, {"date": "2017-11", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.26, "is_forecast": false}, {"date": "2017-12", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.9, "is_forecast": false}, {"date": "2018-01", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.36, "is_forecast": false}, {"date": "2018-02", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.88, "is_forecast": false}, {"date": "2018-03", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.39, "is_forecast": false}, {"date": "2018-04", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.7, "is_forecast": false}, {"date": "2018-05", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.44, "is_forecast": false}, {"date": "2018-06", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.89, "is_forecast": false}, {"date": "2018-07", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.01, "is_forecast": false}, {"date": "2018-08", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.5, "is_forecast": false}, {"date": "2018-09", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.1, "is_forecast": false}, {"date": "2018-10", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.93, "is_forecast": false}, {"date": "2018-11", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.25, "is_forecast": false}, {"date": "2018-12", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.34, "is_forecast": false}, {"date": "2019-01", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.07, "is_forecast": false}, {"date": "2019-02", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.23, "is_forecast": false}, {"date": "2019-03", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.56, "is_forecast": false}, {"date": "2019-04", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.34, "is_forecast": false}, {"date": "2019-05", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.1, "is_forecast": false}, {"date": "2019-06", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.88, "is_forecast": false}, {"date": "2019-07", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.19, "is_forecast": false}, {"date": "2019-08", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.68, "is_forecast": false}, {"date": "2019-09", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.05, "is_forecast": false}, {"date": "2019-10", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.07, "is_forecast": false}, {"date": "2019-11", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.86, "is_forecast": false}, {"date": "2019-12", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.75, "is_forecast": false}, {"date": "2020-01", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.25, "is_forecast": false}, {"date": "2020-02", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.74, "is_forecast": false}, {"date": "2020-03", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.02, "is_forecast": false}, {"date": "2020-04", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.86, "is_forecast": false}, {"date": "2020-05", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.14, "is_forecast": false}, {"date": "2020-06", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.13, "is_forecast": false}, {"date": "2020-07", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.66, "is_forecast": false}, {"date": "2020-08", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.28, "is_forecast": false}, {"date": "2020-09", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.61, "is_forecast": false}, {"date": "2020-10", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.57, "is_forecast": false}, {"date": "2020-11", "country_code": "IT", "country_name": "Italy", "inflation_rate": 2.02, "is_forecast": false}, {"date": "2020-12", "country_code": "IT", "country_name": "Italy", "inflation_rate": 2.59, "is_forecast": false}, {"date": "2021-01", "country_code": "IT", "country_name": "Italy", "inflation_rate": 2.98, "is_forecast": false}, {"date": "2021-02", "country_code": "IT", "country_name": "Italy", "inflation_rate": 2.55, "is_forecast": false}, {"date": "2021-03", "country_code": "IT", "country_name": "Italy", "inflation_rate": 3.51, "is_forecast": false}, {"date": "2021-04", "country_code": "IT", "country_name": "Italy", "inflation_rate": 3.94, "is_forecast": false}, {"date": "2021-05", "country_code": "IT", "country_name": "Italy", "inflation_rate": 3.81, "is_forecast": false}, {"date": "2021-06", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.94, "is_forecast": false}, {"date": "2021-07", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.31, "is_forecast": false}, {"date": "2021-08", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.76, "is_forecast": false}, {"date": "2021-09", "country_code": "IT", "country_name": "Italy", "inflation_rate": 2.19, "is_forecast": false}, {"date": "2021-10", "country_code": "IT", "country_name": "Italy", "inflation_rate": 4.52, "is_forecast": false}, {"date": "2021-11", "country_code": "IT", "country_name": "Italy", "inflation_rate": 4.79, "is_forecast": false}, {"date": "2021-12", "country_code": "IT", "country_name": "Italy", "inflation_rate": 5.13, "is_forecast": false}, {"date": "2022-01", "country_code": "IT", "country_name": "Italy", "inflation_rate": 5.99, "is_forecast": false}, {"date": "2022-02", "country_code": "IT", "country_name": "Italy", "inflation_rate": 5.98, "is_forecast": false}, {"date": "2022-03", "country_code": "IT", "country_name": "Italy", "inflation_rate": 8.45, "is_forecast": false}, {"date": "2022-04", "country_code": "IT", "country_name": "Italy", "inflation_rate": 7.99, "is_forecast": false}, {"date": "2022-05", "country_code": "IT", "country_name": "Italy", "inflation_rate": 8.67, "is_forecast": false}, {"date": "2022-06", "country_code": "IT", "country_name": "Italy", "inflation_rate": 9.67, "is_forecast": false}, {"date": "2022-07", "country_code": "IT", "country_name": "Italy", "inflation_rate": 10.24, "is_forecast": false}, {"date": "2022-08", "country_code": "IT", "country_name": "Italy", "inflation_rate": 10.8, "is_forecast": false}, {"date": "2022-09", "country_code": "IT", "country_name": "Italy", "inflation_rate": 10.99, "is_forecast": false}, {"date": "2022-10", "country_code": "IT", "country_name": "Italy", "inflation_rate": 11.76, "is_forecast": false}, {"date": "2022-11", "country_code": "IT", "country_name": "Italy", "inflation_rate": 11.75, "is_forecast": false}, {"date": "2022-12", "country_code": "IT", "country_name": "Italy", "inflation_rate": 10.96, "is_forecast": false}, {"date": "2023-01", "country_code": "IT", "country_name": "Italy", "inflation_rate": 10.49, "is_forecast": false}, {"date": "2023-02", "country_code": "IT", "country_name": "Italy", "inflation_rate": 9.08, "is_forecast": false}, {"date": "2023-03", "country_code": "IT", "country_name": "Italy", "inflation_rate": 8.31, "is_forecast": false}, {"date": "2023-04", "country_code": "IT", "country_name": "Italy", "inflation_rate": 8.09, "is_forecast": false}, {"date": "2023-05", "country_code": "IT", "country_name": "Italy", "inflation_rate": 7.59, "is_forecast": false}, {"date": "2023-06", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.83, "is_forecast": false}, {"date": "2023-07", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.97, "is_forecast": false}, {"date": "2023-08", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.92, "is_forecast": false}, {"date": "2023-09", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.39, "is_forecast": false}, {"date": "2023-10", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.29, "is_forecast": false}, {"date": "2023-11", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.09, "is_forecast": false}, {"date": "2023-12", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.88, "is_forecast": false}, {"date": "2024-01", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.6, "is_forecast": false}, {"date": "2024-02", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.36, "is_forecast": false}, {"date": "2024-03", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.93, "is_forecast": false}, {"date": "2024-04", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.9, "is_forecast": false}, {"date": "2024-05", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.17, "is_forecast": false}, {"date": "2024-06", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.75, "is_forecast": false}, {"date": "2024-07", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.15, "is_forecast": false}, {"date": "2024-08", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.76, "is_forecast": false}, {"date": "2024-09", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.11, "is_forecast": false}, {"date": "2024-10", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.08, "is_forecast": false}, {"date": "2024-11", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.34, "is_forecast": false}, {"date": "2024-12", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.11, "is_forecast": false}, {"date": "2025-01", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.03, "is_forecast": false}, {"date": "2025-02", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.29, "is_forecast": false}, {"date": "2025-03", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.62, "is_forecast": false}, {"date": "2025-04", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.38, "is_forecast": false}, {"date": "2025-05", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.94, "is_forecast": false}, {"date": "2025-06", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.67, "is_forecast": false}, {"date": "2025-07", "country_code": "IT", "country_name": "Italy", "inflation_rate": 1.75, "is_forecast": false}, {"date": "2025-08", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.98, "is_forecast": false}, {"date": "2025-09", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.94, "is_forecast": false}, {"date": "2025-10", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.91, "is_forecast": false}, {"date": "2025-11", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.96, "is_forecast": false}, {"date": "2025-12", "country_code": "IT", "country_name": "Italy", "inflation_rate": 0.83, "is_forecast": false}, {"date": "2015-01", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.33, "is_forecast": false}, {"date": "2015-02", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.34, "is_forecast": false}, {"date": "2015-03", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.49, "is_forecast": false}, {"date": "2015-04", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.34, "is_forecast": false}, {"date": "2015-05", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.29, "is_forecast": false}, {"date": "2015-06", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.53, "is_forecast": false}, {"date": "2015-07", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.42, "is_forecast": false}, {"date": "2015-08", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.95, "is_forecast": false}, {"date": "2015-09", "country_code": "PL", "country_name": "Poland", "inflation_rate": 1.7, "is_forecast": false}, {"date": "2015-10", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.83, "is_forecast": false}, {"date": "2015-11", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.87, "is_forecast": false}, {"date": "2015-12", "country_code": "PL", "country_name": "Poland", "inflation_rate": 1.88, "is_forecast": false}, {"date": "2016-01", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.4, "is_forecast": false}, {"date": "2016-02", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.39, "is_forecast": false}, {"date": "2016-03", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.08, "is_forecast": false}, {"date": "2016-04", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.27, "is_forecast": false}, {"date": "2016-05", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.17, "is_forecast": false}, {"date": "2016-06", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.03, "is_forecast": false}, {"date": "2016-07", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.78, "is_forecast": false}, {"date": "2016-08", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.88, "is_forecast": false}, {"date": "2016-09", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.72, "is_forecast": false}, {"date": "2016-10", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.16, "is_forecast": false}, {"date": "2016-11", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.34, "is_forecast": false}, {"date": "2016-12", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.65, "is_forecast": false}, {"date": "2017-01", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.13, "is_forecast": false}, {"date": "2017-02", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.71, "is_forecast": false}, {"date": "2017-03", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.43, "is_forecast": false}, {"date": "2017-04", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.39, "is_forecast": false}, {"date": "2017-05", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.71, "is_forecast": false}, {"date": "2017-06", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.63, "is_forecast": false}, {"date": "2017-07", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.39, "is_forecast": false}, {"date": "2017-08", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.85, "is_forecast": false}, {"date": "2017-09", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.18, "is_forecast": false}, {"date": "2017-10", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.68, "is_forecast": false}, {"date": "2017-11", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.68, "is_forecast": false}, {"date": "2017-12", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.41, "is_forecast": false}, {"date": "2018-01", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.6, "is_forecast": false}, {"date": "2018-02", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.12, "is_forecast": false}, {"date": "2018-03", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.78, "is_forecast": false}, {"date": "2018-04", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.44, "is_forecast": false}, {"date": "2018-05", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.34, "is_forecast": false}, {"date": "2018-06", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.81, "is_forecast": false}, {"date": "2018-07", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.29, "is_forecast": false}, {"date": "2018-08", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.08, "is_forecast": false}, {"date": "2018-09", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.03, "is_forecast": false}, {"date": "2018-10", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.68, "is_forecast": false}, {"date": "2018-11", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.12, "is_forecast": false}, {"date": "2018-12", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.03, "is_forecast": false}, {"date": "2019-01", "country_code": "PL", "country_name": "Poland", "inflation_rate": 1.88, "is_forecast": false}, {"date": "2019-02", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.01, "is_forecast": false}, {"date": "2019-03", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.56, "is_forecast": false}, {"date": "2019-04", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.47, "is_forecast": false}, {"date": "2019-05", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.34, "is_forecast": false}, {"date": "2019-06", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.62, "is_forecast": false}, {"date": "2019-07", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.49, "is_forecast": false}, {"date": "2019-08", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.83, "is_forecast": false}, {"date": "2019-09", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.53, "is_forecast": false}, {"date": "2019-10", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.55, "is_forecast": false}, {"date": "2019-11", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.39, "is_forecast": false}, {"date": "2019-12", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.48, "is_forecast": false}, {"date": "2020-01", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.59, "is_forecast": false}, {"date": "2020-02", "country_code": "PL", "country_name": "Poland", "inflation_rate": 1.99, "is_forecast": false}, {"date": "2020-03", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.1, "is_forecast": false}, {"date": "2020-04", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.72, "is_forecast": false}, {"date": "2020-05", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.55, "is_forecast": false}, {"date": "2020-06", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.43, "is_forecast": false}, {"date": "2020-07", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.8, "is_forecast": false}, {"date": "2020-08", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.22, "is_forecast": false}, {"date": "2020-09", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.15, "is_forecast": false}, {"date": "2020-10", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.34, "is_forecast": false}, {"date": "2020-11", "country_code": "PL", "country_name": "Poland", "inflation_rate": 4.02, "is_forecast": false}, {"date": "2020-12", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.84, "is_forecast": false}, {"date": "2021-01", "country_code": "PL", "country_name": "Poland", "inflation_rate": 4.69, "is_forecast": false}, {"date": "2021-02", "country_code": "PL", "country_name": "Poland", "inflation_rate": 4.13, "is_forecast": false}, {"date": "2021-03", "country_code": "PL", "country_name": "Poland", "inflation_rate": 5.51, "is_forecast": false}, {"date": "2021-04", "country_code": "PL", "country_name": "Poland", "inflation_rate": 5.58, "is_forecast": false}, {"date": "2021-05", "country_code": "PL", "country_name": "Poland", "inflation_rate": 5.78, "is_forecast": false}, {"date": "2021-06", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.99, "is_forecast": false}, {"date": "2021-07", "country_code": "PL", "country_name": "Poland", "inflation_rate": 4.17, "is_forecast": false}, {"date": "2021-08", "country_code": "PL", "country_name": "Poland", "inflation_rate": 4.67, "is_forecast": false}, {"date": "2021-09", "country_code": "PL", "country_name": "Poland", "inflation_rate": 4.08, "is_forecast": false}, {"date": "2021-10", "country_code": "PL", "country_name": "Poland", "inflation_rate": 5.19, "is_forecast": false}, {"date": "2021-11", "country_code": "PL", "country_name": "Poland", "inflation_rate": 6.35, "is_forecast": false}, {"date": "2021-12", "country_code": "PL", "country_name": "Poland", "inflation_rate": 7.51, "is_forecast": false}, {"date": "2022-01", "country_code": "PL", "country_name": "Poland", "inflation_rate": 8.59, "is_forecast": false}, {"date": "2022-02", "country_code": "PL", "country_name": "Poland", "inflation_rate": 8.8, "is_forecast": false}, {"date": "2022-03", "country_code": "PL", "country_name": "Poland", "inflation_rate": 10.09, "is_forecast": false}, {"date": "2022-04", "country_code": "PL", "country_name": "Poland", "inflation_rate": 10.46, "is_forecast": false}, {"date": "2022-05", "country_code": "PL", "country_name": "Poland", "inflation_rate": 11.36, "is_forecast": false}, {"date": "2022-06", "country_code": "PL", "country_name": "Poland", "inflation_rate": 11.8, "is_forecast": false}, {"date": "2022-07", "country_code": "PL", "country_name": "Poland", "inflation_rate": 12.87, "is_forecast": false}, {"date": "2022-08", "country_code": "PL", "country_name": "Poland", "inflation_rate": 13.49, "is_forecast": false}, {"date": "2022-09", "country_code": "PL", "country_name": "Poland", "inflation_rate": 14.51, "is_forecast": false}, {"date": "2022-10", "country_code": "PL", "country_name": "Poland", "inflation_rate": 15.66, "is_forecast": false}, {"date": "2022-11", "country_code": "PL", "country_name": "Poland", "inflation_rate": 14.21, "is_forecast": false}, {"date": "2022-12", "country_code": "PL", "country_name": "Poland", "inflation_rate": 14.99, "is_forecast": false}, {"date": "2023-01", "country_code": "PL", "country_name": "Poland", "inflation_rate": 13.48, "is_forecast": false}, {"date": "2023-02", "country_code": "PL", "country_name": "Poland", "inflation_rate": 12.7, "is_forecast": false}, {"date": "2023-03", "country_code": "PL", "country_name": "Poland", "inflation_rate": 11.63, "is_forecast": false}, {"date": "2023-04", "country_code": "PL", "country_name": "Poland", "inflation_rate": 11.6, "is_forecast": false}, {"date": "2023-05", "country_code": "PL", "country_name": "Poland", "inflation_rate": 10.44, "is_forecast": false}, {"date": "2023-06", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.79, "is_forecast": false}, {"date": "2023-07", "country_code": "PL", "country_name": "Poland", "inflation_rate": 4.47, "is_forecast": false}, {"date": "2023-08", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.62, "is_forecast": false}, {"date": "2023-09", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.94, "is_forecast": false}, {"date": "2023-10", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.33, "is_forecast": false}, {"date": "2023-11", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.48, "is_forecast": false}, {"date": "2023-12", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.97, "is_forecast": false}, {"date": "2024-01", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.2, "is_forecast": false}, {"date": "2024-02", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.88, "is_forecast": false}, {"date": "2024-03", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.49, "is_forecast": false}, {"date": "2024-04", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.06, "is_forecast": false}, {"date": "2024-05", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.37, "is_forecast": false}, {"date": "2024-06", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.42, "is_forecast": false}, {"date": "2024-07", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.26, "is_forecast": false}, {"date": "2024-08", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.55, "is_forecast": false}, {"date": "2024-09", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.75, "is_forecast": false}, {"date": "2024-10", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.84, "is_forecast": false}, {"date": "2024-11", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.84, "is_forecast": false}, {"date": "2024-12", "country_code": "PL", "country_name": "Poland", "inflation_rate": 3.0, "is_forecast": false}, {"date": "2025-01", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.81, "is_forecast": false}, {"date": "2025-02", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.31, "is_forecast": false}, {"date": "2025-03", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.77, "is_forecast": false}, {"date": "2025-04", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.79, "is_forecast": false}, {"date": "2025-05", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.72, "is_forecast": false}, {"date": "2025-06", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.82, "is_forecast": false}, {"date": "2025-07", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.7, "is_forecast": false}, {"date": "2025-08", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.53, "is_forecast": false}, {"date": "2025-09", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.32, "is_forecast": false}, {"date": "2025-10", "country_code": "PL", "country_name": "Poland", "inflation_rate": 1.79, "is_forecast": false}, {"date": "2025-11", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.37, "is_forecast": false}, {"date": "2025-12", "country_code": "PL", "country_name": "Poland", "inflation_rate": 2.25, "is_forecast": false}, {"date": "2015-01", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.88, "is_forecast": false}, {"date": "2015-02", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.42, "is_forecast": false}, {"date": "2015-03", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.48, "is_forecast": false}, {"date": "2015-04", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.12, "is_forecast": false}, {"date": "2015-05", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.79, "is_forecast": false}, {"date": "2015-06", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.0, "is_forecast": false}, {"date": "2015-07", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.81, "is_forecast": false}, {"date": "2015-08", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.81, "is_forecast": false}, {"date": "2015-09", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.08, "is_forecast": false}, {"date": "2015-10", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.65, "is_forecast": false}, {"date": "2015-11", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.83, "is_forecast": false}, {"date": "2015-12", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.66, "is_forecast": false}, {"date": "2016-01", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.67, "is_forecast": false}, {"date": "2016-02", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.71, "is_forecast": false}, {"date": "2016-03", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.87, "is_forecast": false}, {"date": "2016-04", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.66, "is_forecast": false}, {"date": "2016-05", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.18, "is_forecast": false}, {"date": "2016-06", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.53, "is_forecast": false}, {"date": "2016-07", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.74, "is_forecast": false}, {"date": "2016-08", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.67, "is_forecast": false}, {"date": "2016-09", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.23, "is_forecast": false}, {"date": "2016-10", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.86, "is_forecast": false}, {"date": "2016-11", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.11, "is_forecast": false}, {"date": "2016-12", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.35, "is_forecast": false}, {"date": "2017-01", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.88, "is_forecast": false}, {"date": "2017-02", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.07, "is_forecast": false}, {"date": "2017-03", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.82, "is_forecast": false}, {"date": "2017-04", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.12, "is_forecast": false}, {"date": "2017-05", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.64, "is_forecast": false}, {"date": "2017-06", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.22, "is_forecast": false}, {"date": "2017-07", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.49, "is_forecast": false}, {"date": "2017-08", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.69, "is_forecast": false}, {"date": "2017-09", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.67, "is_forecast": false}, {"date": "2017-10", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.24, "is_forecast": false}, {"date": "2017-11", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.27, "is_forecast": false}, {"date": "2017-12", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.64, "is_forecast": false}, {"date": "2018-01", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.67, "is_forecast": false}, {"date": "2018-02", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.72, "is_forecast": false}, {"date": "2018-03", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.4, "is_forecast": false}, {"date": "2018-04", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.52, "is_forecast": false}, {"date": "2018-05", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.5, "is_forecast": false}, {"date": "2018-06", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.57, "is_forecast": false}, {"date": "2018-07", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.79, "is_forecast": false}, {"date": "2018-08", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.87, "is_forecast": false}, {"date": "2018-09", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.27, "is_forecast": false}, {"date": "2018-10", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.5, "is_forecast": false}, {"date": "2018-11", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.1, "is_forecast": false}, {"date": "2018-12", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.74, "is_forecast": false}, {"date": "2019-01", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.79, "is_forecast": false}, {"date": "2019-02", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.0, "is_forecast": false}, {"date": "2019-03", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.46, "is_forecast": false}, {"date": "2019-04", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.91, "is_forecast": false}, {"date": "2019-05", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.85, "is_forecast": false}, {"date": "2019-06", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.95, "is_forecast": false}, {"date": "2019-07", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.89, "is_forecast": false}, {"date": "2019-08", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.54, "is_forecast": false}, {"date": "2019-09", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.61, "is_forecast": false}, {"date": "2019-10", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.64, "is_forecast": false}, {"date": "2019-11", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.61, "is_forecast": false}, {"date": "2019-12", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.63, "is_forecast": false}, {"date": "2020-01", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.61, "is_forecast": false}, {"date": "2020-02", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.16, "is_forecast": false}, {"date": "2020-03", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.23, "is_forecast": false}, {"date": "2020-04", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.63, "is_forecast": false}, {"date": "2020-05", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.55, "is_forecast": false}, {"date": "2020-06", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.99, "is_forecast": false}, {"date": "2020-07", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.92, "is_forecast": false}, {"date": "2020-08", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.73, "is_forecast": false}, {"date": "2020-09", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.9, "is_forecast": false}, {"date": "2020-10", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.55, "is_forecast": false}, {"date": "2020-11", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 4.12, "is_forecast": false}, {"date": "2020-12", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 4.56, "is_forecast": false}, {"date": "2021-01", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 3.93, "is_forecast": false}, {"date": "2021-02", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 4.36, "is_forecast": false}, {"date": "2021-03", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 4.97, "is_forecast": false}, {"date": "2021-04", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 5.33, "is_forecast": false}, {"date": "2021-05", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 5.8, "is_forecast": false}, {"date": "2021-06", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.81, "is_forecast": false}, {"date": "2021-07", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.69, "is_forecast": false}, {"date": "2021-08", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 3.36, "is_forecast": false}, {"date": "2021-09", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 4.05, "is_forecast": false}, {"date": "2021-10", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 5.36, "is_forecast": false}, {"date": "2021-11", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 6.69, "is_forecast": false}, {"date": "2021-12", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 8.58, "is_forecast": false}, {"date": "2022-01", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 8.41, "is_forecast": false}, {"date": "2022-02", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 9.76, "is_forecast": false}, {"date": "2022-03", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 10.62, "is_forecast": false}, {"date": "2022-04", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 12.2, "is_forecast": false}, {"date": "2022-05", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 13.85, "is_forecast": false}, {"date": "2022-06", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 13.3, "is_forecast": false}, {"date": "2022-07", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 14.31, "is_forecast": false}, {"date": "2022-08", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 16.05, "is_forecast": false}, {"date": "2022-09", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 16.85, "is_forecast": false}, {"date": "2022-10", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 17.52, "is_forecast": false}, {"date": "2022-11", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 16.21, "is_forecast": false}, {"date": "2022-12", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 15.04, "is_forecast": false}, {"date": "2023-01", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 14.62, "is_forecast": false}, {"date": "2023-02", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 14.02, "is_forecast": false}, {"date": "2023-03", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 13.11, "is_forecast": false}, {"date": "2023-04", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 12.18, "is_forecast": false}, {"date": "2023-05", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 11.61, "is_forecast": false}, {"date": "2023-06", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 3.05, "is_forecast": false}, {"date": "2023-07", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 3.08, "is_forecast": false}, {"date": "2023-08", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.82, "is_forecast": false}, {"date": "2023-09", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.54, "is_forecast": false}, {"date": "2023-10", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.59, "is_forecast": false}, {"date": "2023-11", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.87, "is_forecast": false}, {"date": "2023-12", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.23, "is_forecast": false}, {"date": "2024-01", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.55, "is_forecast": false}, {"date": "2024-02", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.28, "is_forecast": false}, {"date": "2024-03", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.37, "is_forecast": false}, {"date": "2024-04", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.71, "is_forecast": false}, {"date": "2024-05", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.34, "is_forecast": false}, {"date": "2024-06", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.26, "is_forecast": false}, {"date": "2024-07", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.8, "is_forecast": false}, {"date": "2024-08", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.4, "is_forecast": false}, {"date": "2024-09", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.33, "is_forecast": false}, {"date": "2024-10", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.75, "is_forecast": false}, {"date": "2024-11", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.97, "is_forecast": false}, {"date": "2024-12", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.09, "is_forecast": false}, {"date": "2025-01", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.06, "is_forecast": false}, {"date": "2025-02", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.42, "is_forecast": false}, {"date": "2025-03", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.88, "is_forecast": false}, {"date": "2025-04", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.96, "is_forecast": false}, {"date": "2025-05", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.02, "is_forecast": false}, {"date": "2025-06", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.86, "is_forecast": false}, {"date": "2025-07", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.63, "is_forecast": false}, {"date": "2025-08", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.78, "is_forecast": false}, {"date": "2025-09", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 2.01, "is_forecast": false}, {"date": "2025-10", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.34, "is_forecast": false}, {"date": "2025-11", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.65, "is_forecast": false}, {"date": "2025-12", "country_code": "NL", "country_name": "Netherlands", "inflation_rate": 1.36, "is_forecast": false}], "forecast": [{"date": "2026-01", "country_code": "EU27_2020", "country_name": "EU Average", "forecast": 0.52, "lower_bound": -0.91, "upper_bound": 1.95, "is_forecast": true}, {"date": "2026-02", "country_code": "EU27_2020", "country_name": "EU Average", "forecast": 0.37, "lower_bound": -1.06, "upper_bound": 1.8, "is_forecast": true}, {"date": "2026-03", "country_code": "EU27_2020", "country_name": "EU Average", "forecast": 0.23, "lower_bound": -1.2, "upper_bound": 1.66, "is_forecast": true}, {"date": "2026-04", "country_code": "EU27_2020", "country_name": "EU Average", "forecast": 0.09, "lower_bound": -1.34, "upper_bound": 1.52, "is_forecast": true}, {"date": "2026-05", "country_code": "EU27_2020", "country_name": "EU Average", "forecast": -0.06, "lower_bound": -1.49, "upper_bound": 1.37, "is_forecast": true}, {"date": "2026-06", "country_code": "EU27_2020", "country_name": "EU Average", "forecast": -0.2, "lower_bound": -1.63, "upper_bound": 1.23, "is_forecast": true}, {"date": "2026-07", "country_code": "EU27_2020", "country_name": "EU Average", "forecast": -0.35, "lower_bound": -1.78, "upper_bound": 1.08, "is_forecast": true}, {"date": "2026-08", "country_code": "EU27_2020", "country_name": "EU Average", "forecast": -0.49, "lower_bound": -1.92, "upper_bound": 0.94, "is_forecast": true}, {"date": "2026-09", "country_code": "EU27_2020", "country_name": "EU Average", "forecast": -0.64, "lower_bound": -2.07, "upper_bound": 0.79, "is_forecast": true}, {"date": "2026-10", "country_code": "EU27_2020", "country_name": "EU Average", "forecast": -0.78, "lower_bound": -2.21, "upper_bound": 0.65, "is_forecast": true}, {"date": "2026-11", "country_code": "EU27_2020", "country_name": "EU Average", "forecast": -0.93, "lower_bound": -2.36, "upper_bound": 0.5, "is_forecast": true}, {"date": "2026-12", "country_code": "EU27_2020", "country_name": "EU Average", "forecast": -1.07, "lower_bound": -2.5, "upper_bound": 0.36, "is_forecast": true}, {"date": "2026-01", "country_code": "DE", "country_name": "Germany", "forecast": -0.12, "lower_bound": -1.68, "upper_bound": 1.44, "is_forecast": true}, {"date": "2026-02", "country_code": "DE", "country_name": "Germany", "forecast": -0.27, "lower_bound": -1.83, "upper_bound": 1.29, "is_forecast": true}, {"date": "2026-03", "country_code": "DE", "country_name": "Germany", "forecast": -0.42, "lower_bound": -1.98, "upper_bound": 1.14, "is_forecast": true}, {"date": "2026-04", "country_code": "DE", "country_name": "Germany", "forecast": -0.57, "lower_bound": -2.13, "upper_bound": 0.99, "is_forecast": true}, {"date": "2026-05", "country_code": "DE", "country_name": "Germany", "forecast": -0.71, "lower_bound": -2.27, "upper_bound": 0.85, "is_forecast": true}, {"date": "2026-06", "country_code": "DE", "country_name": "Germany", "forecast": -0.86, "lower_bound": -2.42, "upper_bound": 0.7, "is_forecast": true}, {"date": "2026-07", "country_code": "DE", "country_name": "Germany", "forecast": -1.01, "lower_bound": -2.57, "upper_bound": 0.55, "is_forecast": true}, {"date": "2026-08", "country_code": "DE", "country_name": "Germany", "forecast": -1.16, "lower_bound": -2.72, "upper_bound": 0.4, "is_forecast": true}, {"date": "2026-09", "country_code": "DE", "country_name": "Germany", "forecast": -1.31, "lower_bound": -2.87, "upper_bound": 0.25, "is_forecast": true}, {"date": "2026-10", "country_code": "DE", "country_name": "Germany", "forecast": -1.45, "lower_bound": -3.01, "upper_bound": 0.11, "is_forecast": true}, {"date": "2026-11", "country_code": "DE", "country_name": "Germany", "forecast": -1.6, "lower_bound": -3.16, "upper_bound": -0.04, "is_forecast": true}, {"date": "2026-12", "country_code": "DE", "country_name": "Germany", "forecast": -1.75, "lower_bound": -3.31, "upper_bound": -0.19, "is_forecast": true}, {"date": "2026-01", "country_code": "FR", "country_name": "France", "forecast": 0.13, "lower_bound": -1.01, "upper_bound": 1.27, "is_forecast": true}, {"date": "2026-02", "country_code": "FR", "country_name": "France", "forecast": 0.03, "lower_bound": -1.11, "upper_bound": 1.17, "is_forecast": true}, {"date": "2026-03", "country_code": "FR", "country_name": "France", "forecast": -0.08, "lower_bound": -1.22, "upper_bound": 1.06, "is_forecast": true}, {"date": "2026-04", "country_code": "FR", "country_name": "France", "forecast": -0.18, "lower_bound": -1.32, "upper_bound": 0.96, "is_forecast": true}, {"date": "2026-05", "country_code": "FR", "country_name": "France", "forecast": -0.29, "lower_bound": -1.43, "upper_bound": 0.85, "is_forecast": true}, {"date": "2026-06", "country_code": "FR", "country_name": "France", "forecast": -0.4, "lower_bound": -1.54, "upper_bound": 0.74, "is_forecast": true}, {"date": "2026-07", "country_code": "FR", "country_name": "France", "forecast": -0.5, "lower_bound": -1.64, "upper_bound": 0.64, "is_forecast": true}, {"date": "2026-08", "country_code": "FR", "country_name": "France", "forecast": -0.61, "lower_bound": -1.75, "upper_bound": 0.53, "is_forecast": true}, {"date": "2026-09", "country_code": "FR", "country_name": "France", "forecast": -0.71, "lower_bound": -1.85, "upper_bound": 0.43, "is_forecast": true}, {"date": "2026-10", "country_code": "FR", "country_name": "France", "forecast": -0.82, "lower_bound": -1.96, "upper_bound": 0.32, "is_forecast": true}, {"date": "2026-11", "country_code": "FR", "country_name": "France", "forecast": -0.92, "lower_bound": -2.06, "upper_bound": 0.22, "is_forecast": true}, {"date": "2026-12", "country_code": "FR", "country_name": "France", "forecast": -1.03, "lower_bound": -2.17, "upper_bound": 0.11, "is_forecast": true}, {"date": "2026-01", "country_code": "ES", "country_name": "Spain", "forecast": -0.37, "lower_bound": -2.08, "upper_bound": 1.34, "is_forecast": true}, {"date": "2026-02", "country_code": "ES", "country_name": "Spain", "forecast": -0.53, "lower_bound": -2.24, "upper_bound": 1.18, "is_forecast": true}, {"date": "2026-03", "country_code": "ES", "country_name": "Spain", "forecast": -0.68, "lower_bound": -2.39, "upper_bound": 1.03, "is_forecast": true}, {"date": "2026-04", "country_code": "ES", "country_name": "Spain", "forecast": -0.84, "lower_bound": -2.55, "upper_bound": 0.87, "is_forecast": true}, {"date": "2026-05", "country_code": "ES", "country_name": "Spain", "forecast": -0.99, "lower_bound": -2.7, "upper_bound": 0.72, "is_forecast": true}, {"date": "2026-06", "country_code": "ES", "country_name": "Spain", "forecast": -1.15, "lower_bound": -2.86, "upper_bound": 0.56, "is_forecast": true}, {"date": "2026-07", "country_code": "ES", "country_name": "Spain", "forecast": -1.3, "lower_bound": -3.01, "upper_bound": 0.41, "is_forecast": true}, {"date": "2026-08", "country_code": "ES", "country_name": "Spain", "forecast": -1.46, "lower_bound": -3.17, "upper_bound": 0.25, "is_forecast": true}, {"date": "2026-09", "country_code": "ES", "country_name": "Spain", "forecast": -1.61, "lower_bound": -3.32, "upper_bound": 0.1, "is_forecast": true}, {"date": "2026-10", "country_code": "ES", "country_name": "Spain", "forecast": -1.77, "lower_bound": -3.48, "upper_bound": -0.06, "is_forecast": true}, {"date": "2026-11", "country_code": "ES", "country_name": "Spain", "forecast": -1.92, "lower_bound": -3.63, "upper_bound": -0.21, "is_forecast": true}, {"date": "2026-12", "country_code": "ES", "country_name": "Spain", "forecast": -2.08, "lower_bound": -3.79, "upper_bound": -0.37, "is_forecast": true}, {"date": "2026-01", "country_code": "IT", "country_name": "Italy", "forecast": -0.78, "lower_bound": -2.84, "upper_bound": 1.28, "is_forecast": true}, {"date": "2026-02", "country_code": "IT", "country_name": "Italy", "forecast": -0.94, "lower_bound": -3.0, "upper_bound": 1.12, "is_forecast": true}, {"date": "2026-03", "country_code": "IT", "country_name": "Italy", "forecast": -1.1, "lower_bound": -3.16, "upper_bound": 0.96, "is_forecast": true}, {"date": "2026-04", "country_code": "IT", "country_name": "Italy", "forecast": -1.26, "lower_bound": -3.32, "upper_bound": 0.8, "is_forecast": true}, {"date": "2026-05", "country_code": "IT", "country_name": "Italy", "forecast": -1.43, "lower_bound": -3.49, "upper_bound": 0.63, "is_forecast": true}, {"date": "2026-06", "country_code": "IT", "country_name": "Italy", "forecast": -1.59, "lower_bound": -3.65, "upper_bound": 0.47, "is_forecast": true}, {"date": "2026-07", "country_code": "IT", "country_name": "Italy", "forecast": -1.75, "lower_bound": -3.81, "upper_bound": 0.31, "is_forecast": true}, {"date": "2026-08", "country_code": "IT", "country_name": "Italy", "forecast": -1.91, "lower_bound": -3.97, "upper_bound": 0.15, "is_forecast": true}, {"date": "2026-09", "country_code": "IT", "country_name": "Italy", "forecast": -2.07, "lower_bound": -4.13, "upper_bound": -0.01, "is_forecast": true}, {"date": "2026-10", "country_code": "IT", "country_name": "Italy", "forecast": -2.23, "lower_bound": -4.29, "upper_bound": -0.17, "is_forecast": true}, {"date": "2026-11", "country_code": "IT", "country_name": "Italy", "forecast": -2.39, "lower_bound": -4.45, "upper_bound": -0.33, "is_forecast": true}, {"date": "2026-12", "country_code": "IT", "country_name": "Italy", "forecast": -2.56, "lower_bound": -4.62, "upper_bound": -0.5, "is_forecast": true}, {"date": "2026-01", "country_code": "PL", "country_name": "Poland", "forecast": 0.26, "lower_bound": -1.95, "upper_bound": 2.47, "is_forecast": true}, {"date": "2026-02", "country_code": "PL", "country_name": "Poland", "forecast": 0.04, "lower_bound": -2.17, "upper_bound": 2.25, "is_forecast": true}, {"date": "2026-03", "country_code": "PL", "country_name": "Poland", "forecast": -0.17, "lower_bound": -2.38, "upper_bound": 2.04, "is_forecast": true}, {"date": "2026-04", "country_code": "PL", "country_name": "Poland", "forecast": -0.39, "lower_bound": -2.6, "upper_bound": 1.82, "is_forecast": true}, {"date": "2026-05", "country_code": "PL", "country_name": "Poland", "forecast": -0.61, "lower_bound": -2.82, "upper_bound": 1.6, "is_forecast": true}, {"date": "2026-06", "country_code": "PL", "country_name": "Poland", "forecast": -0.83, "lower_bound": -3.04, "upper_bound": 1.38, "is_forecast": true}, {"date": "2026-07", "country_code": "PL", "country_name": "Poland", "forecast": -1.04, "lower_bound": -3.25, "upper_bound": 1.17, "is_forecast": true}, {"date": "2026-08", "country_code": "PL", "country_name": "Poland", "forecast": -1.26, "lower_bound": -3.47, "upper_bound": 0.95, "is_forecast": true}, {"date": "2026-09", "country_code": "PL", "country_name": "Poland", "forecast": -1.48, "lower_bound": -3.69, "upper_bound": 0.73, "is_forecast": true}, {"date": "2026-10", "country_code": "PL", "country_name": "Poland", "forecast": -1.7, "lower_bound": -3.91, "upper_bound": 0.51, "is_forecast": true}, {"date": "2026-11", "country_code": "PL", "country_name": "Poland", "forecast": -1.91, "lower_bound": -4.12, "upper_bound": 0.3, "is_forecast": true}, {"date": "2026-12", "country_code": "PL", "country_name": "Poland", "forecast": -2.13, "lower_bound": -4.34, "upper_bound": 0.08, "is_forecast": true}, {"date": "2026-01", "country_code": "NL", "country_name": "Netherlands", "forecast": -0.83, "lower_bound": -3.65, "upper_bound": 1.99, "is_forecast": true}, {"date": "2026-02", "country_code": "NL", "country_name": "Netherlands", "forecast": -1.07, "lower_bound": -3.89, "upper_bound": 1.75, "is_forecast": true}, {"date": "2026-03", "country_code": "NL", "country_name": "Netherlands", "forecast": -1.32, "lower_bound": -4.14, "upper_bound": 1.5, "is_forecast": true}, {"date": "2026-04", "country_code": "NL", "country_name": "Netherlands", "forecast": -1.57, "lower_bound": -4.39, "upper_bound": 1.25, "is_forecast": true}, {"date": "2026-05", "country_code": "NL", "country_name": "Netherlands", "forecast": -1.81, "lower_bound": -4.63, "upper_bound": 1.01, "is_forecast": true}, {"date": "2026-06", "country_code": "NL", "country_name": "Netherlands", "forecast": -2.06, "lower_bound": -4.88, "upper_bound": 0.76, "is_forecast": true}, {"date": "2026-07", "country_code": "NL", "country_name": "Netherlands", "forecast": -2.31, "lower_bound": -5.13, "upper_bound": 0.51, "is_forecast": true}, {"date": "2026-08", "country_code": "NL", "country_name": "Netherlands", "forecast": -2.56, "lower_bound": -5.38, "upper_bound": 0.26, "is_forecast": true}, {"date": "2026-09", "country_code": "NL", "country_name": "Netherlands", "forecast": -2.8, "lower_bound": -5.62, "upper_bound": 0.02, "is_forecast": true}, {"date": "2026-10", "country_code": "NL", "country_name": "Netherlands", "forecast": -3.05, "lower_bound": -5.87, "upper_bound": -0.23, "is_forecast": true}, {"date": "2026-11", "country_code": "NL", "country_name": "Netherlands", "forecast": -3.3, "lower_bound": -6.12, "upper_bound": -0.48, "is_forecast": true}, {"date": "2026-12", "country_code": "NL", "country_name": "Netherlands", "forecast": -3.54, "lower_bound": -6.36, "upper_bound": -0.72, "is_forecast": true}], "summary": [{"Country": "Poland", "Latest Rate (%)": 2.25, "Peak Rate (%)": 15.66, "Peak Date": "Oct 2022", "Period Average (%)": 4.13, "Current Trend": "\u2192 Stable"}, {"Country": "EU Average", "Latest Rate (%)": 1.77, "Peak Rate (%)": 10.2, "Peak Date": "Oct 2022", "Period Average (%)": 3.07, "Current Trend": "\u2192 Stable"}, {"Country": "Netherlands", "Latest Rate (%)": 1.36, "Peak Rate (%)": 17.52, "Peak Date": "Oct 2022", "Period Average (%)": 3.76, "Current Trend": "\u2192 Stable"}, {"Country": "Spain", "Latest Rate (%)": 1.24, "Peak Rate (%)": 11.28, "Peak Date": "Sep 2022", "Period Average (%)": 2.55, "Current Trend": "\u2192 Stable"}, {"Country": "Germany", "Latest Rate (%)": 1.01, "Peak Rate (%)": 10.65, "Peak Date": "Oct 2022", "Period Average (%)": 2.64, "Current Trend": "\u2193 Falling"}, {"Country": "France", "Latest Rate (%)": 0.91, "Peak Rate (%)": 7.06, "Peak Date": "Sep 2022", "Period Average (%)": 2.0, "Current Trend": "\u2192 Stable"}, {"Country": "Italy", "Latest Rate (%)": 0.83, "Peak Rate (%)": 11.76, "Peak Date": "Oct 2022", "Period Average (%)": 2.32, "Current Trend": "\u2193 Falling"}], "metadata": {"generated": "2026-02-21 (sample data \u2014 run inflation_analysis.py for live data)", "source": "Eurostat HICP (prc_hicp_manr)", "countries": ["EU Average", "Germany", "France", "Spain", "Italy", "Poland", "Netherlands"]}};
+
+// ═══════════════════════════════════════
+// THEME
+// ═══════════════════════════════════════
+const toggle = document.getElementById("themeToggle");
+const html   = document.documentElement;
+
+function applyTheme(light) {
+  html.setAttribute("data-theme", light ? "light" : "dark");
+  localStorage.setItem("theme", light ? "light" : "dark");
+  // Rebuild charts so colours update
+  if (STATE.data) {
+    buildTimeseries(STATE.data.historical);
+    buildBar(STATE.data.summary);
+    buildForecastChart(
+      STATE.data.historical,
+      STATE.data.forecast,
+      STATE.selectedForecast
+    );
+    buildHeatmap(STATE.data.historical);
+  }
+}
+
+function getCSSVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// ═══════════════════════════════════════
+// CHART.JS DEFAULTS
+// ═══════════════════════════════════════
+Chart.defaults.font.family = "Geist Mono, monospace";
+Chart.defaults.font.size = 10;
+
+function gridStyle() {
+  return { color: getCSSVar("--border"), lineWidth: 1 };
+}
+
+function tooltipDefaults() {
+  return {
+    backgroundColor: getCSSVar("--surface2"),
+    borderColor: getCSSVar("--border2"),
+    borderWidth: 1,
+    padding: 12,
+    titleColor: getCSSVar("--text2"),
+    bodyColor: getCSSVar("--text"),
+    titleFont: { family: "Geist Mono, monospace", size: 10 },
+    bodyFont: { family: "Geist, sans-serif", size: 12 },
+  };
+}
+
+// ═══════════════════════════════════════
+// COUNTRY COLOURS
+// ═══════════════════════════════════════
+const PALETTE = {
+  "EU Average":  "#8aab6e",
+  "Germany":     "#c9956a",
+  "France":      "#7a9fc4",
+  "Spain":       "#c9b86a",
+  "Italy":       "#c97b6a",
+  "Poland":      "#a08ac4",
+  "Netherlands": "#6ab8b8",
+};
+
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+const STATE = {
+  data: null,
+  activeCountries: new Set(["EU Average", "Germany", "Spain", "Poland"]),
+  selectedForecast: "EU Average",
+  charts: {},
+};
+
+// Now safe to wire up theme toggle (STATE is defined above)
+toggle.addEventListener("click", () => {
+  applyTheme(html.getAttribute("data-theme") !== "light");
+});
+
+// Restore theme preference from last visit
+if (localStorage.getItem("theme") === "light") applyTheme(true);
+
+// ═══════════════════════════════════════
+// LOAD DATA
+// ═══════════════════════════════════════
+async function loadData() {
+  try {
+    const res = await fetch("data.json");
+    if (res.ok) { STATE.data = await res.json(); initDashboard(); return; }
+  } catch(e) {}
+  STATE.data = EMBEDDED_DATA;
+  initDashboard();
+}
+
+// ═══════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════
+function initDashboard() {
+  const d = STATE.data;
+  document.getElementById("last-updated").textContent = d.metadata.generated;
+  buildKPIs(d.summary);
+  buildCountryControls(d.metadata.countries);
+  buildTimeseries(d.historical);
+  buildBar(d.summary);
+  buildForecastSelect(d.metadata.countries);
+  buildForecastChart(d.historical, d.forecast, STATE.selectedForecast);
+  buildHeatmap(d.historical);
+  buildTable(d.summary);
+}
+
+// ═══════════════════════════════════════
+// KPIs
+// ═══════════════════════════════════════
+function buildKPIs(summary) {
+  const eu   = summary.find(s => s.Country === "EU Average") || {};
+  const high = [...summary].sort((a,b) => b["Latest Rate (%)"] - a["Latest Rate (%)"])[0];
+  const low  = [...summary].filter(s => s.Country !== "EU Average")
+                            .sort((a,b) => a["Latest Rate (%)"] - b["Latest Rate (%)"])[0];
+  const peak = [...summary].sort((a,b) => b["Peak Rate (%)"] - a["Peak Rate (%)"])[0];
+
+  const cls = r => r > 3.5 ? "up" : r < 2 ? "down" : "neutral";
+
+  document.getElementById("kpi-row").innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">EU Avg · Latest</div>
+      <div class="kpi-value ${cls(eu["Latest Rate (%)"])}">${eu["Latest Rate (%)"]}%</div>
+      <div class="kpi-sub">${eu["Current Trend"] || "—"}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Highest Rate Now</div>
+      <div class="kpi-value up">${high["Latest Rate (%)"]}%</div>
+      <div class="kpi-sub">${high.Country}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Lowest Rate Now</div>
+      <div class="kpi-value down">${low["Latest Rate (%)"]}%</div>
+      <div class="kpi-sub">${low.Country}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">All-Time Peak</div>
+      <div class="kpi-value up">${peak["Peak Rate (%)"]}%</div>
+      <div class="kpi-sub">${peak.Country} · ${peak["Peak Date"]}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Countries Tracked</div>
+      <div class="kpi-value accent">${summary.length}</div>
+      <div class="kpi-sub">EU Member States</div>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════
+// COUNTRY TOGGLE CONTROLS
+// ═══════════════════════════════════════
+function buildCountryControls(countries) {
+  document.getElementById("country-controls").innerHTML = countries.map(c => `
+    <button class="btn ${STATE.activeCountries.has(c) ? "active" : ""}"
+      data-c="${c}" onclick="toggleCountry(this, \'${c}\')">${c}</button>
+  `).join("");
+}
+
+function toggleCountry(el, name) {
+  if (STATE.activeCountries.has(name)) {
+    if (STATE.activeCountries.size === 1) return;
+    STATE.activeCountries.delete(name);
+    el.classList.remove("active");
+  } else {
+    STATE.activeCountries.add(name);
+    el.classList.add("active");
+  }
+  buildTimeseries(STATE.data.historical);
+}
+
+// ═══════════════════════════════════════
+// TIMESERIES CHART
+// ═══════════════════════════════════════
+function buildTimeseries(historical) {
+  const byCountry = {};
+  historical.forEach(r => {
+    if (!byCountry[r.country_name]) byCountry[r.country_name] = {};
+    byCountry[r.country_name][r.date] = r.inflation_rate;
+  });
+
+  const allDates = [...new Set(historical.map(r => r.date))].sort();
+  const textColor = getCSSVar("--text2");
+
+  const datasets = Object.entries(byCountry)
+    .filter(([n]) => STATE.activeCountries.has(n))
+    .map(([name, map]) => ({
+      label: name,
+      data: allDates.map(d => map[d] ?? null),
+      borderColor: PALETTE[name] || "#888",
+      backgroundColor: "transparent",
+      borderWidth: 1.5,
+      pointRadius: 0,
+      pointHoverRadius: 3,
+      tension: 0.35,
+      spanGaps: true,
+    }));
+
+  if (STATE.charts.ts) STATE.charts.ts.destroy();
+
+  STATE.charts.ts = new Chart(document.getElementById("timeseriesChart"), {
+    type: "line",
+    data: { labels: allDates, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { position: "top", labels: { boxWidth: 10, padding: 14, color: textColor } },
+        tooltip: {
+          ...tooltipDefaults(),
+          callbacks: { label: c => `  ${c.dataset.label}  ${c.parsed.y?.toFixed(2)}%` }
+        }
+      },
+      scales: {
+        x: {
+          grid: gridStyle(),
+          ticks: {
+            color: getCSSVar("--text3"), maxTicksLimit: 10,
+            callback: (_, i) => {
+              const d = allDates[i];
+              return d && d.endsWith("-01") ? d.slice(0,4) : (d && d.endsWith("-07") ? "·" : "");
+            }
+          }
+        },
+        y: {
+          grid: gridStyle(),
+          ticks: { color: getCSSVar("--text3"), callback: v => v + "%" },
+          title: { display: false }
+        }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════
+// BAR CHART — current rates
+// ═══════════════════════════════════════
+function buildBar(summary) {
+  const sorted = [...summary].sort((a,b) => b["Latest Rate (%)"] - a["Latest Rate (%)"])
+                              .filter(s => s.Country !== "EU Average");
+  const eu = summary.find(s => s.Country === "EU Average");
+  const labels = sorted.map(s => s.Country);
+  const values = sorted.map(s => s["Latest Rate (%)"]);
+  const colors = sorted.map(s => PALETTE[s.Country] + "cc");
+
+  if (STATE.charts.bar) STATE.charts.bar.destroy();
+
+  STATE.charts.bar = new Chart(document.getElementById("barChart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: colors,
+        borderColor: sorted.map(s => PALETTE[s.Country]),
+        borderWidth: 1,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...tooltipDefaults(),
+          callbacks: { label: c => `  ${c.parsed.y.toFixed(2)}%` }
+        },
+        annotation: eu ? {
+          annotations: {
+            euLine: {
+              type: "line",
+              yMin: eu["Latest Rate (%)"],
+              yMax: eu["Latest Rate (%)"],
+              borderColor: getCSSVar("--accent"),
+              borderWidth: 1,
+              borderDash: [4,3],
+              label: {
+                display: true,
+                content: `EU avg ${eu["Latest Rate (%)"]}%`,
+                color: getCSSVar("--accent"),
+                font: { family: "Geist Mono", size: 9 },
+                position: "end",
+                backgroundColor: "transparent",
+              }
+            }
+          }
+        } : {}
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: getCSSVar("--text3") } },
+        y: {
+          grid: gridStyle(),
+          ticks: { color: getCSSVar("--text3"), callback: v => v + "%" },
+          min: 0,
+        }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════
+// FORECAST SELECT + META
+// ═══════════════════════════════════════
+function buildForecastSelect(countries) {
+  const sel = document.getElementById("forecast-select");
+  sel.innerHTML = countries.map(c =>
+    `<option value="${c}" ${c === STATE.selectedForecast ? "selected" : ""}>${c}</option>`
+  ).join("");
+  sel.addEventListener("change", e => {
+    STATE.selectedForecast = e.target.value;
+    buildForecastChart(STATE.data.historical, STATE.data.forecast, STATE.selectedForecast);
+  });
+}
+
+function updateForecastMeta(historical, forecast, countryName) {
+  const hist = historical.filter(r => r.country_name === countryName);
+  const fore = forecast.filter(r => r.country_name === countryName);
+  const latest = hist[hist.length - 1]?.inflation_rate?.toFixed(2);
+  const foreEnd = fore[fore.length - 1]?.forecast?.toFixed(2);
+  const peak = Math.max(...hist.map(r => r.inflation_rate)).toFixed(2);
+  document.getElementById("forecast-meta").innerHTML = `
+    <div class="fmeta-item"><div class="fmeta-label">Current</div><div class="fmeta-value">${latest}%</div></div>
+    <div class="fmeta-item"><div class="fmeta-label">12-mo. target</div><div class="fmeta-value">${foreEnd}%</div></div>
+    <div class="fmeta-item"><div class="fmeta-label">All-time peak</div><div class="fmeta-value">${peak}%</div></div>
+  `;
+}
+
+// ═══════════════════════════════════════
+// FORECAST CHART
+// ═══════════════════════════════════════
+function buildForecastChart(historical, forecast, countryName) {
+  updateForecastMeta(historical, forecast, countryName);
+
+  const hist = historical.filter(r => r.country_name === countryName).slice(-30);
+  const fore = forecast.filter(r => r.country_name === countryName);
+  const colour = PALETTE[countryName] || "#8aab6e";
+
+  const histLabels = hist.map(r => r.date);
+  const foreLabels = fore.map(r => r.date);
+  const allLabels  = [...histLabels, ...foreLabels];
+
+  const histData = hist.map(r => r.inflation_rate);
+  const nH = histLabels.length;
+
+  const bridgeVal = histData[histData.length - 1];
+
+  const histFull  = [...histData, ...Array(foreLabels.length).fill(null)];
+  const foreFull  = [...Array(nH - 1).fill(null), bridgeVal, ...fore.map(r => r.forecast)];
+  const upperFull = [...Array(nH - 1).fill(null), bridgeVal, ...fore.map(r => r.upper_bound)];
+  const lowerFull = [...Array(nH - 1).fill(null), bridgeVal, ...fore.map(r => r.lower_bound)];
+
+  if (STATE.charts.fc) STATE.charts.fc.destroy();
+
+  STATE.charts.fc = new Chart(document.getElementById("forecastChart"), {
+    type: "line",
+    data: {
+      labels: allLabels,
+      datasets: [
+        {
+          label: "Upper",
+          data: upperFull,
+          borderWidth: 0, pointRadius: 0,
+          backgroundColor: colour + "25",
+          fill: "+1", tension: 0.3,
+        },
+        {
+          label: "Forecast",
+          data: foreFull,
+          borderColor: colour,
+          borderWidth: 1.5,
+          borderDash: [4, 3],
+          pointRadius: 0,
+          backgroundColor: "transparent",
+          tension: 0.3,
+        },
+        {
+          label: "Lower",
+          data: lowerFull,
+          borderWidth: 0, pointRadius: 0,
+          fill: false, tension: 0.3,
+          backgroundColor: colour + "25",
+        },
+        {
+          label: "Historical",
+          data: histFull,
+          borderColor: colour,
+          borderWidth: 2,
+          pointRadius: 0,
+          backgroundColor: "transparent",
+          tension: 0.3,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...tooltipDefaults(),
+          filter: i => i.dataset.label === "Historical" || i.dataset.label === "Forecast",
+          callbacks: { label: c => `  ${c.dataset.label}  ${c.parsed.y?.toFixed(2)}%` }
+        }
+      },
+      scales: {
+        x: {
+          grid: gridStyle(),
+          ticks: { color: getCSSVar("--text3"), maxTicksLimit: 8,
+            callback: (_, i) => allLabels[i]?.slice(0,7) || "" }
+        },
+        y: {
+          grid: gridStyle(),
+          ticks: { color: getCSSVar("--text3"), callback: v => v + "%" }
+        }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════
+// HEATMAP
+// ═══════════════════════════════════════
+function buildHeatmap(historical) {
+  const allDates  = [...new Set(historical.map(r => r.date))].sort().slice(-24);
+  const countries = [...new Set(historical.map(r => r.country_name))];
+  const allRates  = historical.filter(r => allDates.includes(r.date)).map(r => r.inflation_rate);
+  const minR = Math.min(...allRates);
+  const maxR = Math.max(...allRates);
+
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+
+  function toColor(r) {
+    const t = Math.max(0, Math.min(1, (r - minR) / (maxR - minR)));
+    if (isLight) {
+      // light: cream → amber → red
+      const R = Math.round(220 + t * 35);
+      const G = Math.round(215 - t * 130);
+      const B = Math.round(190 - t * 160);
+      return `rgb(${R},${G},${B})`;
+    } else {
+      // dark: deep olive → amber → red-orange
+      const R = Math.round(60  + t * 190);
+      const G = Math.round(90  + t * 50  - t * t * 80);
+      const B = Math.round(50  - t * 30);
+      return `rgb(${R},${G},${B})`;
+    }
+  }
+
+  const rows = countries.map(name => {
+    const map = Object.fromEntries(
+      historical.filter(r => r.country_name === name).map(r => [r.date, r.inflation_rate])
+    );
+    const cells = allDates.map(d => {
+      const r = map[d];
+      if (r === undefined) return `<div class="heatmap-cell" style="background:var(--border)"></div>`;
+      return `<div class="heatmap-cell" style="background:${toColor(r)}" data-tip="${d}: ${r.toFixed(1)}%"></div>`;
+    }).join("");
+    return `<div class="heatmap-row"><div class="heatmap-label">${name}</div><div class="heatmap-cells">${cells}</div></div>`;
+  }).join("");
+
+  const gradDir = isLight
+    ? "linear-gradient(to right, rgb(220,215,190), rgb(255,85,30))"
+    : "linear-gradient(to right, rgb(60,90,50), rgb(250,110,30))";
+
+  document.getElementById("heatmap-container").innerHTML = `
+    <div class="heatmap-grid">${rows}</div>
+    <div class="heatmap-legend">
+      <span>Low</span>
+      <div class="legend-bar" style="background:${gradDir}"></div>
+      <span>High</span>
+      <span style="margin-left:auto;color:var(--text3)">${allDates[0].slice(0,7)} → ${allDates[allDates.length-1].slice(0,7)}</span>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════
+// TABLE
+// ═══════════════════════════════════════
+function buildTable(summary) {
+  const cls = r => r > 4 ? "rate-high" : r < 2.5 ? "rate-low" : "rate-mid";
+  const badge = t =>
+    t?.includes("↑") ? `<span class="badge badge-up">${t}</span>` :
+    t?.includes("↓") ? `<span class="badge badge-down">${t}</span>` :
+    `<span class="badge badge-stable">${t}</span>`;
+
+  const rows = summary.map(s => `
+    <tr>
+      <td class="td-name">${s.Country}</td>
+      <td class="td-rate ${cls(s["Latest Rate (%)"])}">${s["Latest Rate (%)"]}%</td>
+      <td class="td-rate" style="color:var(--up)">${s["Peak Rate (%)"]}%</td>
+      <td class="td-mono">${s["Peak Date"]}</td>
+      <td class="td-mono">${s["Period Average (%)"]}%</td>
+      <td>${badge(s["Current Trend"])}</td>
+    </tr>`).join("");
+
+  document.getElementById("table-container").innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Country</th><th>Latest</th><th>Peak</th>
+          <th>Peak Date</th><th>Avg 2015–</th><th>Trend</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+// ═══════════════════════════════════════
+// START
+// ═══════════════════════════════════════
+loadData();
+</script>
+</body>
+</html>
