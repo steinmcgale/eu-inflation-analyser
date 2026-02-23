@@ -712,9 +712,9 @@
       <span class="logo-text">EU Inflation Analyser</span>
     </a>
     <div class="topbar-nav">
-      <button class="nav-item active">Overview</button>
-      <button class="nav-item">Forecast</button>
-      <button class="nav-item">Countries</button>
+      <button class="nav-item active" id="nav-overview">Overview</button>
+      <button class="nav-item" id="nav-forecast">Forecast</button>
+      <button class="nav-item" id="nav-countries">Countries</button>
     </div>
   </div>
   <div class="topbar-right">
@@ -773,7 +773,7 @@
     </div>
   </div>
 
-    <div class="grid-2">
+    <div class="grid-2" id="section-forecast">
     <div class="card">
       <div class="card-header">
         <span class="card-title">12-Month Forecast</span>
@@ -799,7 +799,7 @@
     </div>
   </div>
 
-    <div class="grid-1">
+    <div class="grid-1" id="section-countries">
     <div class="card">
       <div class="card-header">
         <span class="card-title">Country Summary</span>
@@ -893,6 +893,29 @@ toggle.addEventListener("click", () => {
 });
 
 if (localStorage.getItem("theme") === "light") applyTheme(true);
+
+// Nav button scroll behaviour
+const navButtons = document.querySelectorAll(".nav-item");
+
+function setActiveNav(btn) {
+  navButtons.forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+
+document.getElementById("nav-overview").addEventListener("click", function() {
+  setActiveNav(this);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+document.getElementById("nav-forecast").addEventListener("click", function() {
+  setActiveNav(this);
+  document.getElementById("section-forecast").scrollIntoView({ behavior: "smooth" });
+});
+
+document.getElementById("nav-countries").addEventListener("click", function() {
+  setActiveNav(this);
+  document.getElementById("section-countries").scrollIntoView({ behavior: "smooth" });
+});
 
 // LOAD DATA
 async function loadData() {
