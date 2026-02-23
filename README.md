@@ -1,6 +1,6 @@
 # EU Inflation Analyser
 
-Analysis of European inflation trends using HICP data from the Eurostat REST API, ccovering 12 EU economies plus the EU27 average, from 2015 to present. Includes summary statistics, 6-month trend detection, and a 12-month linear regression forecast per country, with an interactive HTML dashboard.
+Analysis of European inflation trends using HICP data from the Eurostat REST API, covering 12 EU economies plus the EU27 average, from 2015 to present. Includes summary statistics, 6-month trend detection, and a 12-month linear regression forecast per country, with an interactive HTML dashboard.
 
 ![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Data Source](https://img.shields.io/badge/Data-Eurostat%20API-003399?style=flat-square)
