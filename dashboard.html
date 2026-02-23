@@ -733,7 +733,7 @@
     <div>
       <h1 class="page-title">European <em>Inflation</em><br>Dashboard</h1>
       <p class="page-sub">
-        HICP — Harmonised Index of Consumer Prices &nbsp;·&nbsp; 7 economies &nbsp;·&nbsp; 2015–present
+        HICP — Harmonised Index of Consumer Prices &nbsp;·&nbsp; 12 economies &nbsp;·&nbsp; 2015–present
       </p>
     </div>
     <div class="header-meta">
@@ -830,7 +830,7 @@ const html   = document.documentElement;
 function applyTheme(light) {
   html.setAttribute("data-theme", light ? "light" : "dark");
   localStorage.setItem("theme", light ? "light" : "dark");
-  // Rebuild charts so colours update
+  
   if (STATE.data) {
     buildTimeseries(STATE.data.historical);
     buildBar(STATE.data.summary);
