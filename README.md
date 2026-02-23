@@ -1,6 +1,6 @@
 # EU Inflation Analyser
 
-Analysis of European inflation trends using HICP data from the Eurostat REST API, covering 7 economies from 2015 to present. Includes summary statistics, 6-month trend detection, and a 12-month linear regression forecast per country, with an interactive HTML dashboard.
+Analysis of European inflation trends using HICP data from the Eurostat REST API, ccovering 12 EU economies plus the EU27 average, from 2015 to present. Includes summary statistics, 6-month trend detection, and a 12-month linear regression forecast per country, with an interactive HTML dashboard.
 
 ![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Data Source](https://img.shields.io/badge/Data-Eurostat%20API-003399?style=flat-square)
@@ -10,9 +10,10 @@ Analysis of European inflation trends using HICP data from the Eurostat REST API
 
 ## Overview
 
-The HICP (Harmonised Index of Consumer Prices) is the standardised inflation measure used by the European Central Bank to set interest rate policy. This project pulls the monthly annual rate of change (`prc_hicp_manr`) for 7 economies, computes summary statistics, and generates a 12-month forecast using OLS linear regression trained on a trailing 36-month window.
+The HICP (Harmonised Index of Consumer Prices) is the standardised inflation measure used by the European Central Bank to set interest rate policy. This project pulls the monthly annual rate of change (`prc_hicp_manr`) for 12 economies, computes summary statistics, and generates a 12-month forecast using OLS linear regression trained on a trailing 36-month window.
 
-Countries: EU27 average, Germany, France, Spain, Italy, Poland, Netherlands.
+Countries: Germany, France, Spain, Italy, Poland, Netherlands, Ireland, 
+Sweden, Portugal, Switzerland, Hungary, Greece — plus the EU27 average.
 
 ---
 
@@ -67,7 +68,7 @@ OLS linear regression via scikit-learn, trained on the trailing 36 months of dat
 
 ```
 EU Inflation Analyser
-----------------------------------------
+
 Fetching HICP data from Eurostat...
 Fetched 840 records | 7 countries | Jan 2015 to Dec 2025
 

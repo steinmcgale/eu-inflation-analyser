@@ -14,7 +14,7 @@ import warnings
 warnings.filterwarnings("ignore")
 
 
-# -- Configuration ------------------------------------------------------------
+# -- Configuration --
 
 COUNTRIES = {
     "EU27_2020": "EU Average",
@@ -24,6 +24,13 @@ COUNTRIES = {
     "IT": "Italy",
     "PL": "Poland",
     "NL": "Netherlands",
+    "IE": "Ireland",
+    "SE": "Sweden",
+    "PT": "Portugal",
+    "CH": "Switzerland",
+    "HU": "Hungary",
+    "EL": "Greece",
+   
 }
 
 # CP00 = all items, RCH_A = annual rate of change
@@ -39,7 +46,7 @@ EUROSTAT_API = (
 )
 
 
-# -- Data fetching ------------------------------------------------------------
+# -- Data fetching --
 
 def fetch_eurostat_data(countries: dict) -> pd.DataFrame:
     """
@@ -49,7 +56,6 @@ def fetch_eurostat_data(countries: dict) -> pd.DataFrame:
     as a flat dict keyed by a single integer that encodes position across
     all dimensions. We reverse the index maps to recover date and geo labels.
 
-    Returns columns: date, country_code, country_name, inflation_rate
     """
     geo_params = "&".join([f"geo={code}" for code in countries.keys()])
     url = EUROSTAT_API.replace("{geo_params}", geo_params)
@@ -95,7 +101,7 @@ def fetch_eurostat_data(countries: dict) -> pd.DataFrame:
     return df
 
 
-# -- Analysis -----------------------------------------------------------------
+# -- Analysis --
 
 def compute_summary_stats(df: pd.DataFrame) -> pd.DataFrame:
     """
@@ -136,7 +142,7 @@ def compute_summary_stats(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(summaries).sort_values("Latest Rate (%)", ascending=False)
 
 
-# -- Forecasting --------------------------------------------------------------
+# -- Forecasting --
 
 def forecast_inflation(df: pd.DataFrame, months_ahead: int = 12) -> pd.DataFrame:
     """
@@ -185,7 +191,7 @@ def forecast_inflation(df: pd.DataFrame, months_ahead: int = 12) -> pd.DataFrame
     return pd.DataFrame(all_forecasts)
 
 
-# -- Export -------------------------------------------------------------------
+# -- Export --
 
 def export_for_dashboard(df: pd.DataFrame, forecast_df: pd.DataFrame, summary_df: pd.DataFrame):
     """
@@ -234,7 +240,7 @@ def export_for_dashboard(df: pd.DataFrame, forecast_df: pd.DataFrame, summary_df
     return output
 
 
-# -- Main ---------------------------------------------------------------------
+# -- Main --
 
 if __name__ == "__main__":
     print("EU Inflation Analyser\n" + "-" * 40)
